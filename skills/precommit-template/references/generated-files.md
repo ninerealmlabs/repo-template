@@ -42,6 +42,7 @@ The config also sets `default_install_hook_types` to `pre-commit`, `post-checkou
 | `markdown`                        | `.mdformat.toml`                                                       | `mdformat`                       |
 | `markdown`                        | `.rumdl.toml`                                                          | `rumdl-fmt`                      |
 | `markdown_render_check`           | `<markdown_render_check_dir>/check_markdown_render.py`                 | you, on demand[^2]               |
+| `github`                          | `.github/renovate.json5`, written only when absent                     | Renovate                         |
 | `github_actions`                  | — (hooks only)                                                         | `check-jsonschema`, `zizmor`[^3] |
 | `python`                          | `.ruff.toml`                                                           | `ruff-check`, `ruff-format`[^1]  |
 | `python`                          | `tests/test_pypi_security_audit.py`, `tests/test_uv_security_audit.py` | your test runner                 |

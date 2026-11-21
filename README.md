@@ -100,6 +100,19 @@ The cost is that every new top-level file or directory needs its own line, or `g
 
 Copier writes the file only when the project has none, so an existing `.gitignore` is never replaced, and your additions survive `copier update`.
 
+### GitHub repo setup
+
+With `github` on (the default), the template writes `.github/renovate.json5`, which extends this repo's shared Renovate preset:
+
+```json5
+extends: ["github>ninerealmlabs/precommit-template//.github/renovate/default.json5"]
+```
+
+Renovate reads the preset from this repo's default branch on every run, so a change to the preset reaches every project that extends it without a `copier update`.
+Copier writes the file only when it is absent, so a project's own Renovate settings are kept.
+Renovate reads `.github/renovate.json5` before `.renovaterc*`, so a project with a `.renovaterc*` file should move its settings into `.github/renovate.json5` and delete the old file.
+A project with `renovate.json` or `renovate.json5` at the root keeps using that file, and the rendered one is unused.
+
 ### Markdown render check (optional)
 
 Answer `markdown_render_check` yes and the template also writes `check_markdown_render.py` into the directory you choose (`scripts` by default).

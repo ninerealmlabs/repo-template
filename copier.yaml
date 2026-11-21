@@ -21,6 +21,8 @@ _templates_suffix: .jinja
 # first render. Overwriting it on update would discard that list and silently ignore the project's files.
 _skip_if_exists:
   - .gitignore
+  # A repo's own Renovate settings (custom managers, package rules) live in this file, next to the shared preset.
+  - .github/renovate.json5
 _migrations:
   # Copier renders a renamed file as delete-then-create, which discards a project's local edits with no
   # conflict marker. Renaming in place before the update diff is computed carries those edits across.
@@ -93,6 +95,13 @@ python:
 docker:
   type: bool
   help: "Lint and check docker files?"
+  default: true
+
+# Writes GitHub-specific repo setup files. Separate from `github_actions`, which only adds hooks that check
+# the workflow files a repo already has.
+github:
+  type: bool
+  help: "Add GitHub repo setup (Renovate config)?"
   default: true
 
 github_actions:
