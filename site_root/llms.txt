@@ -56,6 +56,14 @@ Each is a boolean defaulting to true, except `markdown_render_check_dir` and `ma
   biome-check hook even when Biome is not the web formatter)
 - `typos`: generate `.typos.toml`, add typos
 
+## Always generated
+
+- `.pre-commit-config.yaml`, `.copier-answers.yaml`, `.gitattributes`
+- `.gitignore`: ignores everything by default and re-includes the files the template renders plus
+  common project directories (`.github/`, `docs/`, `scripts/`, `src/`, `tests/`). Written only when the
+  project has no `.gitignore` (`_skip_if_exists`); the project owns it afterward and adds its own
+  directories as `!/<dir>/` and `!/<dir>/**`
+
 ## Detected values
 
 - hook runner: from installed git hook shims, a `prek.toml`, CI invocations, or `PATH`; falls back to

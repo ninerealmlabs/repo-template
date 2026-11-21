@@ -17,6 +17,10 @@ _message_after_copy: &postmessage |
   3. Run `{{ hook_runner }} install` to ensure these checks run on every commit
 _message_after_update: *postmessage
 _templates_suffix: .jinja
+# A default-ignore `.gitignore` must list each project's own directories, so the project owns it after the
+# first render. Overwriting it on update would discard that list and silently ignore the project's files.
+_skip_if_exists:
+  - .gitignore
 _migrations:
   # Copier renders a renamed file as delete-then-create, which discards a project's local edits with no
   # conflict marker. Renaming in place before the update diff is computed carries those edits across.

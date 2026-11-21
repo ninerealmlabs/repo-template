@@ -87,6 +87,19 @@ To move a Prettier project to Biome, run `copier update --trust --data web_forma
 - [yamllint](https://github.com/adrienverge/yamllint) - A linter for YAML files
 - [zizmor](https://github.com/zizmorcore/zizmor) - Audits the security posture of GitHub Actions workflows; `check-jsonschema` validates their shape, not their safety
 
+### Default-ignore `.gitignore`
+
+The template writes a `.gitignore` that ignores everything (`*`) and re-includes only the files the template renders and common project directories (`.github/`, `docs/`, `scripts/`, `src/`, `tests/`).
+A new file an agent or tool drops into the repo stays out of git until you list it.
+The cost is that every new top-level file or directory needs its own line, or `git add` skips it:
+
+```gitignore
+!/charts/
+!/charts/**
+```
+
+Copier writes the file only when the project has none, so an existing `.gitignore` is never replaced, and your additions survive `copier update`.
+
 ### Markdown render check (optional)
 
 Answer `markdown_render_check` yes and the template also writes `check_markdown_render.py` into the directory you choose (`scripts` by default).

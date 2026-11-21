@@ -211,6 +211,18 @@ Regardless of how the survey is answered:
 - gitleaks: secret scanning.
 - strip-exif: remove exif metadata from images.
 
+Always-generated .gitignore:
+
+- Ignores everything by default (`*`), then re-includes the files the
+  template renders and common project directories (.github/, docs/,
+  scripts/, src/, tests/). Generated and local files inside those
+  directories (caches, secrets, build output) are ignored again below
+  the allowlist.
+- Written only when the project has no .gitignore (_skip_if_exists).
+  The project owns it afterward: add each new top-level file or
+  directory as `!/<path>` (directories also need `!/<dir>/**`), or
+  `git add` skips it.
+
 Global settings in the generated config:
 
 - default_install_hook_types: pre-commit, post-checkout, post-merge,

@@ -1,0 +1,121 @@
+# Ignore everything by default. Re-include only repository content below.
+# A new top-level file or directory needs its own `!` line, or `git add` skips it.
+# This file is written once; the project owns it after that.
+*
+
+# -------------------------------------------------------
+# Tracked directories
+# Add the project's own directories here (e.g. `!/src/` and `!/src/**`).
+# -------------------------------------------------------
+!/.github/
+!/.github/**
+!/docs/
+!/docs/**
+!/scripts/
+!/scripts/**
+!/src/
+!/src/**
+!/tests/
+!/tests/**
+{%- if markdown and markdown_render_check %}
+{#- Git cannot re-include a path whose parent is excluded, so re-include the top-level directory. #}
+!/{{ markdown_render_check_dir.split("/")[0] }}/
+!/{{ markdown_render_check_dir.split("/")[0] }}/**
+{%- endif %}
+
+# -------------------------------------------------------
+# Tracked root files
+# -------------------------------------------------------
+!/{{ _copier_conf.answers_file }}
+!/.gitattributes
+!/.gitignore
+!/.pre-commit-config.yaml
+!/CHANGELOG.md
+!/LICENSE
+!/README.md
+{%- if ai %}
+!/AGENTS.md
+{%- endif %}
+{%- if biome_hook %}
+!/.biome.jsonc
+{%- endif %}
+{%- if docker %}
+!/.dockerignore
+!/.hadolint.yaml
+!/Dockerfile
+!/compose.yaml
+{%- endif %}
+{%- if editorconfig %}
+!/.editorconfig
+{%- endif %}
+{%- if markdown %}
+!/.mdformat.toml
+!/.rumdl.toml
+{%- endif %}
+{%- if python %}
+!/.python-version
+!/.ruff.toml
+!/pyproject.toml
+!/uv.lock
+{%- endif %}
+{%- if shell %}
+!/.shellcheckrc
+{%- endif %}
+{%- if typos %}
+!/.typos.toml
+{%- endif %}
+{%- if web_format and web_format_tool == "prettier" %}
+!/.prettierignore
+!/.prettierrc.yaml
+{%- endif %}
+{%- if yaml %}
+!/.yamllint.yaml
+{%- endif %}
+
+# -------------------------------------------------------
+# Re-ignore generated and local files inside tracked directories.
+# `!/<dir>/**` re-includes everything under a tracked directory,
+# so these must come after the allowlist above.
+# -------------------------------------------------------
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Secrets & environment
+.env
+.env.*
+.envrc
+*.pem
+*.key
+*.pgp
+.decrypted~*
+{%- if python %}
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.coverage
+.coverage.*
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+{%- endif %}
+
+# Dependencies & build output
+node_modules/
+build/
+dist/
+
+# Temp, logs, & working files
+*.bak
+*.log
+*.tmp
+
+# -------------------------------------------------------
+# Retain (must be last — negations override above)
+# -------------------------------------------------------
+!.gitkeep
+!/.env.example
+!/.env.sample

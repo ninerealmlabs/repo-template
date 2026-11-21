@@ -10,11 +10,12 @@ What the template writes into a target repository, and which hook reads each fil
 
 ## Always generated
 
-| File                      | Purpose                                                                |
-| ------------------------- | ---------------------------------------------------------------------- |
-| `.pre-commit-config.yaml` | The hook declarations, read by both `prek` and `pre-commit`            |
-| `.copier-answers.yaml`    | Copier's record of the template version and every answer — do not edit |
-| `.gitattributes`          | Line-ending and diff settings                                          |
+| File                      | Purpose                                                                                       |
+| ------------------------- | --------------------------------------------------------------------------------------------- |
+| `.pre-commit-config.yaml` | The hook declarations, read by both `prek` and `pre-commit`                                   |
+| `.copier-answers.yaml`    | Copier's record of the template version and every answer — do not edit                        |
+| `.gitattributes`          | Line-ending and diff settings                                                                 |
+| `.gitignore`              | Ignores everything, then re-includes rendered files and common dirs; written only when absent |
 
 ### Baseline hooks
 
