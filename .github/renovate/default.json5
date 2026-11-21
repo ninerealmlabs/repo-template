@@ -1,0 +1,40 @@
+{
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+  // Shared Renovate preset. A repo uses it with a two-line config:
+  //   extends: ["github>ninerealmlabs/precommit-template//.github/renovate/default.json5"]
+  // and adds only its own rules below that.
+  //
+  // Presets resolve from this repo's default branch, so a change here reaches every
+  // consuming repo on its next Renovate run after merge to main.
+  // Other repos also extend the files below by path; keep those paths stable.
+  description: "ninerealmlabs shared Renovate defaults",
+  extends: [
+    "config:best-practices",
+    // Supersedes the `helpers:pinGitHubActionDigests` that best-practices already pulls in,
+    // adding the semver `extractVersion` so pinned digests still show a readable version.
+    "helpers:pinGitHubActionDigestsToSemver",
+    ":automergePr",
+    ":disableRateLimiting",
+    // The pre-commit manager is one of the few disabled by default.
+    ":enablePreCommit",
+    ":semanticCommits",
+    ":separateMultipleMajorReleases",
+    ":separateMultipleMinorReleases",
+    ":separatePatchReleases",
+    ":timezone(America/New_York)",
+    "github>ninerealmlabs/precommit-template//.github/renovate/autoMerge.json5",
+    "github>ninerealmlabs/precommit-template//.github/renovate/customManagers.json5",
+    "github>ninerealmlabs/precommit-template//.github/renovate/labels.json5",
+    "github>ninerealmlabs/precommit-template//.github/renovate/packageRules.json5",
+    "github>ninerealmlabs/precommit-template//.github/renovate/semanticCommits.json5",
+  ],
+  dependencyDashboard: {
+    // Already on via config:recommended; stated here because the title depends on it.
+    enabled: true,
+    title: "Renovate Dashboard 🤖",
+  },
+  // No PR comment when someone edits a Renovate PR or closes one without merging.
+  suppressNotifications: ["prEditedNotification", "prIgnoreNotification"],
+  schedule: ["before 5am"],
+  minimumReleaseAge: "3 days",
+}
