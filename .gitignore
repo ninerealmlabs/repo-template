@@ -1,21 +1,68 @@
-# -------------------------------------------------------
-# Dot-directories: ignore all, allowlist what we track
-# -------------------------------------------------------
-.*/
-!.claude/
-!.github/
-!.specs/
-!.renovate/
+# Ignore everything by default. Re-include only repository content below.
+# A new top-level file or directory needs its own `!` line, or `git add` skips it.
+*
 
 # -------------------------------------------------------
-# OS
+# Tracked directories
 # -------------------------------------------------------
+!/.github/
+!/.github/**
+!/assets/
+!/assets/**
+!/extensions/
+!/extensions/**
+!/scripts/
+!/scripts/**
+!/site_root/
+!/site_root/**
+!/skills/
+!/skills/**
+!/template/
+!/template/**
+!/tests/
+!/tests/**
+
+# Tracked agent settings (shared, not personal)
+!/.claude/
+!/.claude/.gitignore
+!/.claude/settings.json
+
+# -------------------------------------------------------
+# Tracked root files
+# -------------------------------------------------------
+!/.biome.jsonc
+!/.copier-answers.yaml
+!/.editorconfig
+!/.gitattributes
+!/.gitignore
+!/.mdformat.toml
+!/.pre-commit-config.yaml
+!/.prettierignore
+!/.prettierrc.yaml
+!/.ruff.toml
+!/.rumdl.toml
+!/.shellcheckrc
+!/.typos.toml
+!/.yamllint.yaml
+!/AGENTS.md
+!/LICENSE
+!/README.md
+!/copier.yaml
+!/great-docs.yml
+!/pyproject.toml
+!/uv.lock
+
+# -------------------------------------------------------
+# Re-ignore generated and local files inside tracked directories.
+# `!/<dir>/**` re-includes everything under a tracked directory,
+# so these must come after the allowlist above.
+# -------------------------------------------------------
+
+# OS
 .DS_Store
 Thumbs.db
 
-# -------------------------------------------------------
 # Secrets & environment
-# -------------------------------------------------------
 .env
 .envrc
 *.pem
@@ -23,60 +70,33 @@ Thumbs.db
 *.pgp
 .decrypted~*
 
-# -------------------------------------------------------
-# AI tooling (local/personal files only)
-# -------------------------------------------------------
-CLAUDE.md
-CLAUDE.local.md
-.claude/settings.local.json
-docs/superpowers/
-
-# -------------------------------------------------------
 # Python
-# -------------------------------------------------------
 __pycache__/
 *.py[cod]
 *.egg-info/
 .coverage
 .coverage.*
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
 
-# -------------------------------------------------------
 # Dependencies & build output
-# -------------------------------------------------------
 node_modules/
 build/
 dist/
 **/cache/
 
-# Great Docs build output
-great-docs/
-
-# -------------------------------------------------------
 # Temp, logs, & working files
-# -------------------------------------------------------
 *.bak
 *.log
 *.zip
 *.tmp
-.archive/
-.logs/
-.temp*
-.task/
-TODO.md
-
-# --- repo-specific ---
 *.so
 *.stackdump
-htmlcov/
-coverage.xml
-db.sqlite3
-db.sqlite3-journal
-.ipynb_checkpoints
 
 # -------------------------------------------------------
 # Retain (must be last — negations override above)
 # -------------------------------------------------------
 !.gitkeep
-!.gitignore
-!.env.example
-!.env.sample
+!/.env.example
+!/.env.sample
