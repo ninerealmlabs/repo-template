@@ -113,6 +113,22 @@ Copier writes the file only when it is absent, so a project's own Renovate setti
 Renovate reads `.github/renovate.json5` before `.renovaterc*`, so a project with a `.renovaterc*` file should move its settings into `.github/renovate.json5` and delete the old file.
 A project with `renovate.json` or `renovate.json5` at the root keeps using that file, and the rendered one is unused.
 
+`github` also writes these workflows to `.github/workflows/`.
+Copier updates them like any other rendered file, and every action in them is pinned to a commit SHA.
+
+| Workflow                | What it does                                                                                     | Status check |
+| ----------------------- | ------------------------------------------------------------------------------------------------ | ------------ |
+| `renovate.yaml`         | Runs Renovate every hour as your own GitHub App                                                  | —            |
+| `prek.yaml`             | Runs the hooks on the files a PR or a push to `main` changed                                     | `prek`       |
+| `pr-title.yaml`         | Fails a PR whose title is not a Conventional Commit; written only with `conventional_commits` on | `pr-title`   |
+| `renovate-approve.yaml` | Approves a Renovate PR once Renovate turns on auto-merge, in organization repos only             | —            |
+
+`renovate.yaml` needs the GitHub App that runs Renovate installed on the repo, its client ID in the variable `BOT_APP_CLIENT_ID`, and its private key in the secret `BOT_APP_PRIVATE_KEY`.
+`pr-title.yaml` exists because a squash merge uses the PR title as the commit subject, and the `commit-msg` hook never sees that title.
+`renovate-approve.yaml` lets Renovate auto-merge where a ruleset requires one approval.
+It needs the organization setting "Allow GitHub Actions to create and approve pull requests", and it skips personal repos.
+A repo that already has a workflow with one of these names gets a conflict on `copier update`; keep one version.
+
 ### Markdown render check (optional)
 
 Answer `markdown_render_check` yes and the template also writes `check_markdown_render.py` into the directory you choose (`scripts` by default).

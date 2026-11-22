@@ -6,6 +6,11 @@
     // and then for every consuming repo at once.
     "local>ninerealmlabs/precommit-template//.github/renovate/default.json5",
   ],
+  "github-actions": {
+    // The template's workflows sit under a directory named by a Jinja expression, which the manager's
+    // default patterns do not match. Renovate adds these patterns to the defaults.
+    managerFilePatterns: ["/^template/[^/]+/workflows/[^/]+\\.ya?ml$/"],
+  },
   // "pre-commit": {
   //   commitMessageTopic: "pre-commit hook {{depName}}",
   //   enabled: true,

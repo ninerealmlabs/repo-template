@@ -19,7 +19,7 @@ You do **not** directly test rendered templates—human users handle local valid
 
 ### Tech Stack
 
-- **Copier** (v9+) - Template rendering and project generation tool
+- **Copier** (v9.6+) - Template rendering and project generation tool
 - **Jinja2** - Template engine for conditional file generation
 - **prek** / **pre-commit** - Git hook runners (what templates configure); `prek` is the default, both read the generated `.pre-commit-config.yaml`
 - **Great Docs** - Documentation site generator, rendering through **Quarto** (pinned in `uv.lock` via `quarto-cli`, which bundles a matching pandoc)

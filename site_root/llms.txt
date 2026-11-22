@@ -48,7 +48,11 @@ Each is a boolean defaulting to true, except `markdown_render_check_dir` and `ma
   (with `markdown` also on, ruff-format additionally formats python code blocks inside markdown)
 - `docker`: generate `.hadolint.yaml`, add hadolint
 - `github`: generate `.github/renovate.json5`, which extends the shared Renovate preset
-  `github>ninerealmlabs/precommit-template//.github/renovate/default.json5`. Written only when absent
+  `github>ninerealmlabs/precommit-template//.github/renovate/default.json5`. Written only when absent.
+  Also generates `.github/workflows/`: `renovate.yaml` (Renovate as your own GitHub App; needs the
+  variable `BOT_APP_CLIENT_ID` and secret `BOT_APP_PRIVATE_KEY`), `prek.yaml` (hooks on changed files;
+  check `prek`), `pr-title.yaml` (Conventional Commits PR title; check `pr-title`; only with
+  `conventional_commits`), and `renovate-approve.yaml` (approves auto-merging Renovate PRs in org repos)
 - `github_actions`: add check-github-workflows and check-github-actions (SchemaStore validation) and
   zizmor (security audit of workflows). No config file; all three are scoped by their own `files`
   patterns to `.github/` and a top-level `action.yaml`

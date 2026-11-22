@@ -23,7 +23,7 @@ Every question except `markdown_render_check` defaults to `true` (or to a detect
 | `markdown_render_check_dir` | str  | `scripts` | Which directory should the render check script go in?                                         |
 | `python`                    | bool | `true`    | Lint and format python?                                                                       |
 | `docker`                    | bool | `true`    | Lint and check docker files?                                                                  |
-| `github`                    | bool | `true`    | Add GitHub repo setup (Renovate config)?                                                      |
+| `github`                    | bool | `true`    | Add GitHub repo setup (Renovate config and workflows)?                                        |
 | `github_actions`            | bool | `true`    | Validate GitHub Actions workflows and audit their security posture?                           |
 | `shell`                     | bool | `true`    | Lint and format shell scripts?                                                                |
 | `web_format`                | bool | `true`    | Lint and format JS/TS/JSON/HTML/CSS and related files?                                        |
@@ -43,7 +43,7 @@ Every question except `markdown_render_check` defaults to `true` (or to a detect
 | `markdown_render_check`           | `<dir>/check_markdown_render.py`               | —                                                          |
 | `python`                          | `.ruff.toml`, `tests/test_*_security_audit.py` | `ruff-check`, `ruff-format`, `nbstripout`                  |
 | `docker`                          | `.hadolint.yaml`                               | `hadolint`                                                 |
-| `github`                          | `.github/renovate.json5` (only when absent)    | —                                                          |
+| `github`                          | `.github/renovate.json5`, `.github/workflows/` | —                                                          |
 | `github_actions`                  | —                                              | `check-github-workflows`, `check-github-actions`, `zizmor` |
 | `shell`                           | `.shellcheckrc`                                | `shellcheck`, `shfmt`                                      |
 | `web_format` + `biome`, or `yaml` | `.biome.jsonc`                                 | `biome-check`                                              |

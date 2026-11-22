@@ -92,7 +92,7 @@ recorded in `.copier-answers.yaml`.
   and no `..`.
 - python: Lint and format python?
 - docker: Lint and check docker files?
-- github: Add GitHub repo setup (Renovate config)?
+- github: Add GitHub repo setup (Renovate config and workflows)?
 - github_actions: Validate GitHub Actions workflows and audit their
   security posture?
 - shell: Lint and format shell scripts?
@@ -125,6 +125,18 @@ What each answer produces:
   github>ninerealmlabs/precommit-template//.github/renovate/default.json5,
   which Renovate reads from this template repo's default branch on every
   run, so preset changes reach the project without a copier update.
+  Also .github/workflows/, updated by copier like any rendered file, with
+  every action pinned to a commit SHA:
+  renovate.yaml runs Renovate hourly as your own GitHub App and needs the
+  variable BOT_APP_CLIENT_ID and the secret BOT_APP_PRIVATE_KEY.
+  prek.yaml runs the hooks on the files a PR or a push to main changed;
+  its status check is `prek`.
+  pr-title.yaml (only with conventional_commits) fails a PR whose title is
+  not a Conventional Commit, since a squash merge uses the title as the
+  commit subject; its status check is `pr-title`.
+  renovate-approve.yaml approves a Renovate PR once Renovate turns on
+  auto-merge, in organization repos only, and needs the setting "Allow
+  GitHub Actions to create and approve pull requests".
 - github_actions -> no config file; check-github-workflows and
   check-github-actions hooks (SchemaStore validation of workflow and
   composite-action files) and the zizmor hook (security audit: unpinned

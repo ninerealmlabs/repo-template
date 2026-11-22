@@ -109,6 +109,11 @@ repos:
     rev: "0.39.0"
     hooks:
       - id: check-github-workflows
+      # The template's workflows sit under a directory named by a Jinja expression, which the hook's own
+      # `files` pattern does not match.
+      - id: check-github-workflows
+        name: Validate GitHub Workflows (template)
+        files: ^template/.*/workflows/[^/]+\.ya?ml$
       # check-github-workflows does not cover composite actions
       - id: check-github-actions
   # renovate: datasource=github-tags depName=zizmorcore/zizmor-pre-commit
@@ -116,6 +121,9 @@ repos:
     rev: "v1.32.0"
     hooks:
       - id: zizmor
+      - id: zizmor
+        name: zizmor (template)
+        files: ^template/.*/workflows/[^/]+\.ya?ml$
   # renovate: datasource=github-tags depName=stefmolin/exif-stripper
   - repo: https://github.com/stefmolin/exif-stripper
     rev: 1.3.1

@@ -8,7 +8,7 @@ description: >
   Use when adding, updating, or debugging pre-commit hooks in a repo that is (or should be) managed by
   this template.
 license: CC0-1.0
-compatibility: Requires copier >=9 and either prek or pre-commit. The prettier hook needs prettier on PATH.
+compatibility: Requires copier >=9.6.0 and either prek or pre-commit. The prettier hook needs prettier on PATH.
 metadata:
   author: ninerealmlabs
   repository: https://github.com/ninerealmlabs/precommit-template
