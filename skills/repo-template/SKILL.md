@@ -1,17 +1,18 @@
 ---
-name: precommit-template
+name: repo-template
 description: >
-  Apply and maintain the ninerealmlabs pre-commit Copier template in a repository.
+  Apply and maintain the ninerealmlabs repo-template Copier template in a repository.
   Covers generating a config with `copier copy`, answering the survey, updating with `copier update`,
-  resolving `.rej` conflicts, and the tool configs the template emits (ruff, biome, prettier, mdformat,
-  rumdl, yamllint, typos, shellcheck, hadolint, editorconfig, commitizen).
-  Use when adding, updating, or debugging pre-commit hooks in a repo that is (or should be) managed by
-  this template.
+  resolving `.rej` conflicts, the tool configs the template emits (ruff, biome, prettier, mdformat,
+  rumdl, yamllint, typos, shellcheck, hadolint, editorconfig, commitizen), the default-ignore
+  `.gitignore`, and the GitHub setup (Renovate config, workflows).
+  Use when adding, updating, or debugging pre-commit hooks or GitHub repo setup in a repo that is
+  (or should be) managed by this template.
 license: CC0-1.0
 compatibility: Requires copier >=9.6.0 and either prek or pre-commit. The prettier hook needs prettier on PATH.
 metadata:
   author: ninerealmlabs
-  repository: https://github.com/ninerealmlabs/precommit-template
+  repository: https://github.com/ninerealmlabs/repo-template
   tags:
     - pre-commit
     - copier
@@ -19,9 +20,9 @@ metadata:
     - formatting
 ---
 
-# Pre-commit Template
+# Repo Template
 
-A Copier template that generates a `.pre-commit-config.yaml` plus matching tool configuration files for a repository.
+A Copier template that sets up a repository's standards: a `.pre-commit-config.yaml` plus matching tool configuration files, a default-ignore `.gitignore`, and GitHub setup (Renovate config and CI workflows).
 Hooks are declared once and read by both [prek](https://github.com/j178/prek) (the default runner) and [pre-commit](https://pre-commit.com/).
 
 ## Quick start
@@ -32,7 +33,7 @@ uv tool install copier --with copier-templates-extensions --with jinja2-time
 uv tool install prek
 
 # Generate into an existing repo (run from the repo root)
-copier copy --trust "gh:ninerealmlabs/precommit-template" "$(git rev-parse --show-toplevel)"
+copier copy --trust "gh:ninerealmlabs/repo-template" "$(git rev-parse --show-toplevel)"
 
 prek run --all-files   # fix whatever the new rules flag
 prek install           # run the checks on every commit
@@ -44,7 +45,7 @@ prek install           # run the checks on every commit
 ## Skill directory structure
 
 ```text
-skills/precommit-template/
+skills/repo-template/
 ├── SKILL.md                     ← This file
 └── references/
     ├── survey-questions.md      ← Every question and what it generates
@@ -56,7 +57,7 @@ skills/precommit-template/
 
 | Need                                     | Use                                                         |
 | ---------------------------------------- | ----------------------------------------------------------- |
-| Add hooks to a repo for the first time   | `copier copy --trust gh:ninerealmlabs/precommit-template .` |
+| Add hooks to a repo for the first time   | `copier copy --trust gh:ninerealmlabs/repo-template .`      |
 | Pull in newer template revisions         | `copier update --trust --answers-file .copier-answers.yaml` |
 | Re-render with the same answers          | `copier recopy --trust --answers-file .copier-answers.yaml` |
 | Change an answer (e.g. disable `docker`) | `copier update --trust` and re-answer at the prompt         |
@@ -115,7 +116,7 @@ Without them the corresponding hooks fail with "command not found", not with a c
 ### Adopting the template in an existing repo
 
 1. Commit or stash everything — Copier refuses to run against a dirty working tree.
-2. Run `copier copy --trust "gh:ninerealmlabs/precommit-template" "$(git rev-parse --show-toplevel)"`.
+2. Run `copier copy --trust "gh:ninerealmlabs/repo-template" "$(git rev-parse --show-toplevel)"`.
 3. Answer the survey (see [references/survey-questions.md](references/survey-questions.md)).
 4. Review the generated files and the auto-created commit.
 5. Run `prek run --all-files`.
@@ -182,9 +183,9 @@ Local edits to a file that gets deleted are lost, so move anything worth keeping
 
 ## Resources
 
-- [Documentation](https://ninerealmlabs.github.io/precommit-template/)
-- [llms.txt](https://ninerealmlabs.github.io/precommit-template/llms.txt) — indexed overview for agents
-- [llms-full.txt](https://ninerealmlabs.github.io/precommit-template/llms-full.txt) — full context for agents
-- [GitHub repository](https://github.com/ninerealmlabs/precommit-template)
+- [Documentation](https://ninerealmlabs.github.io/repo-template/)
+- [llms.txt](https://ninerealmlabs.github.io/repo-template/llms.txt) — indexed overview for agents
+- [llms-full.txt](https://ninerealmlabs.github.io/repo-template/llms-full.txt) — full context for agents
+- [GitHub repository](https://github.com/ninerealmlabs/repo-template)
 - [Copier documentation](https://copier.readthedocs.io/)
 - [prek](https://github.com/j178/prek) · [pre-commit](https://pre-commit.com/)

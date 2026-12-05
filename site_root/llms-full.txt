@@ -1,17 +1,18 @@
 ----------------------------------------------------------------------
-This is the full documentation for precommit-template, a Copier template
-that generates pre-commit configurations and tool settings for a repo.
-Source: https://github.com/ninerealmlabs/precommit-template
-Site: https://ninerealmlabs.github.io/precommit-template/
+This is the full documentation for repo-template, a Copier template
+that sets up a repo's git hooks, tool settings, and GitHub setup.
+Source: https://github.com/ninerealmlabs/repo-template
+Site: https://ninerealmlabs.github.io/repo-template/
 License: CC0 1.0 Universal
 ----------------------------------------------------------------------
 
 ## What this is
 
-precommit-template is a Copier template, not a Python library. There is no
+repo-template is a Copier template, not a Python library. There is no
 importable API and nothing to `pip install`. You run it against a git
 repository and it writes a `.pre-commit-config.yaml` plus the configuration
-files the declared hooks need.
+files the declared hooks need, a default-ignore `.gitignore`, and (with
+`github` on) a Renovate config and CI workflows.
 
 Hooks are declared once and read by two interchangeable runners:
 
@@ -48,7 +49,7 @@ Generating a configuration
 
 1. Run copier from the root of your repository:
 
-  copier copy --trust "gh:ninerealmlabs/precommit-template" "$(git rev-parse --show-toplevel)"
+  copier copy --trust "gh:ninerealmlabs/repo-template" "$(git rev-parse --show-toplevel)"
 
 2. Answer the questionnaire. Copier renders the configuration from your
   answers and commits the new files automatically (it does not push).
@@ -122,7 +123,7 @@ What each answer produces:
 - docker -> .hadolint.yaml; hadolint hook (via hadolint-py)
 - github -> .github/renovate.json5, written only when absent; no hook. It
   extends the shared preset
-  github>ninerealmlabs/precommit-template//.github/renovate/default.json5,
+  github>ninerealmlabs/repo-template//.github/renovate/default.json5,
   which Renovate reads from this template repo's default branch on every
   run, so preset changes reach the project without a copier update.
   Also .github/workflows/, updated by copier like any rendered file, with
@@ -385,7 +386,7 @@ Local development:
   uv run great-docs preview
 
   # Run the template against itself using the current branch's commits
-  copier recopy --trust --vcs-ref "HEAD" /path/to/precommit-template \
+  copier recopy --trust --vcs-ref "HEAD" /path/to/repo-template \
     --answers-file .copier-answers.yaml
 
 ----------------------------------------------------------------------

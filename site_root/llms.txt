@@ -1,27 +1,28 @@
-# precommit-template
+# repo-template
 
-> A Copier template that generates a `.pre-commit-config.yaml` and matching tool configuration files for a
-> repository. Hooks are declared once and read by both prek (the default runner) and pre-commit.
+> A Copier template that sets up a repository's standards: a `.pre-commit-config.yaml` with matching tool
+> configuration files, a default-ignore `.gitignore`, and GitHub setup (Renovate config and CI workflows).
+> Hooks are declared once and read by both prek (the default runner) and pre-commit.
 
 This is not a Python library — there is no importable API. The template is applied with `copier copy` and
 kept current with `copier update`.
 
 ## Docs
 
-- [Overview](https://ninerealmlabs.github.io/precommit-template/): quick start, feature list, detection
+- [Overview](https://ninerealmlabs.github.io/repo-template/): quick start, feature list, detection
   behavior, and the update workflow
-- [License](https://ninerealmlabs.github.io/precommit-template/license.html): CC0 1.0 Universal
-- [Changelog](https://github.com/ninerealmlabs/precommit-template/releases): published GitHub Releases
+- [License](https://ninerealmlabs.github.io/repo-template/license.html): CC0 1.0 Universal
+- [Changelog](https://github.com/ninerealmlabs/repo-template/releases): published GitHub Releases
 
 ## Agent skill
 
-- [SKILL.md](https://ninerealmlabs.github.io/precommit-template/.well-known/agent-skills/precommit-template/SKILL.md):
+- [SKILL.md](https://ninerealmlabs.github.io/repo-template/.well-known/agent-skills/repo-template/SKILL.md):
   how to apply, update, and debug this template in a repository
-- [Skills page](https://ninerealmlabs.github.io/precommit-template/skills.html): install instructions
+- [Skills page](https://ninerealmlabs.github.io/repo-template/skills.html): install instructions
 
 ## Commands
 
-- `copier copy --trust "gh:ninerealmlabs/precommit-template" "$(git rev-parse --show-toplevel)"`: generate
+- `copier copy --trust "gh:ninerealmlabs/repo-template" "$(git rev-parse --show-toplevel)"`: generate
   the configuration in an existing repo
 - `copier update --trust --answers-file .copier-answers.yaml`: pull in newer template revisions
 - `copier recopy --trust --answers-file .copier-answers.yaml`: re-render with the recorded answers
@@ -48,7 +49,7 @@ Each is a boolean defaulting to true, except `markdown_render_check_dir` and `ma
   (with `markdown` also on, ruff-format additionally formats python code blocks inside markdown)
 - `docker`: generate `.hadolint.yaml`, add hadolint
 - `github`: generate `.github/renovate.json5`, which extends the shared Renovate preset
-  `github>ninerealmlabs/precommit-template//.github/renovate/default.json5`. Written only when absent.
+  `github>ninerealmlabs/repo-template//.github/renovate/default.json5`. Written only when absent.
   Also generates `.github/workflows/`: `renovate.yaml` (Renovate as your own GitHub App; needs the
   variable `BOT_APP_CLIENT_ID` and secret `BOT_APP_PRIVATE_KEY`), `prek.yaml` (hooks on changed files;
   check `prek`), `pr-title.yaml` (Conventional Commits PR title; check `pr-title`; only with
@@ -84,4 +85,4 @@ Each is a boolean defaulting to true, except `markdown_render_check_dir` and `ma
 - [Copier documentation](https://copier.readthedocs.io/)
 - [prek](https://github.com/j178/prek)
 - [pre-commit](https://pre-commit.com/)
-- [GitHub repository](https://github.com/ninerealmlabs/precommit-template)
+- [GitHub repository](https://github.com/ninerealmlabs/repo-template)

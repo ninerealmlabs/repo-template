@@ -6,9 +6,9 @@
 reference: false
 pypi: false
 
-display_name: Pre-commit Template
-repo: https://github.com/ninerealmlabs/precommit-template
-site_url: https://ninerealmlabs.github.io/precommit-template/
+display_name: Repo Template
+repo: https://github.com/ninerealmlabs/repo-template
+site_url: https://ninerealmlabs.github.io/repo-template/
 
 # Rendered from the root README.md.
 homepage: index
@@ -35,7 +35,7 @@ changelog:
 
 skill:
   enabled: true
-  file: skills/precommit-template/SKILL.md
+  file: skills/repo-template/SKILL.md
 
 seo:
   # Quarto already suffixes the site name. Great Docs' default template appends it again, because

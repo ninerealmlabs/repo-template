@@ -1,4 +1,4 @@
-# Troubleshooting — precommit-template
+# Troubleshooting — repo-template
 
 ## Contents
 

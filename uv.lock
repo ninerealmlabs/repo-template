@@ -1396,7 +1396,7 @@ wheels = [
 ]
 
 [[package]]
-name = "precommit-template"
+name = "repo-template"
 version = "0"
 source = { virtual = "." }
 

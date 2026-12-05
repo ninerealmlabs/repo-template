@@ -1,7 +1,7 @@
 {
   $schema: "https://docs.renovatebot.com/renovate-schema.json",
   // Shared Renovate preset. A repo uses it with a two-line config:
-  //   extends: ["github>ninerealmlabs/precommit-template//.github/renovate/default.json5"]
+  //   extends: ["github>ninerealmlabs/repo-template//.github/renovate/default.json5"]
   // and adds only its own rules below that.
   //
   // Presets resolve from this repo's default branch, so a change here reaches every
@@ -22,11 +22,11 @@
     ":separateMultipleMinorReleases",
     ":separatePatchReleases",
     ":timezone(America/New_York)",
-    "github>ninerealmlabs/precommit-template//.github/renovate/autoMerge.json5",
-    "github>ninerealmlabs/precommit-template//.github/renovate/customManagers.json5",
-    "github>ninerealmlabs/precommit-template//.github/renovate/labels.json5",
-    "github>ninerealmlabs/precommit-template//.github/renovate/packageRules.json5",
-    "github>ninerealmlabs/precommit-template//.github/renovate/semanticCommits.json5",
+    "github>ninerealmlabs/repo-template//.github/renovate/autoMerge.json5",
+    "github>ninerealmlabs/repo-template//.github/renovate/customManagers.json5",
+    "github>ninerealmlabs/repo-template//.github/renovate/labels.json5",
+    "github>ninerealmlabs/repo-template//.github/renovate/packageRules.json5",
+    "github>ninerealmlabs/repo-template//.github/renovate/semanticCommits.json5",
   ],
   dependencyDashboard: {
     // Already on via config:recommended; stated here because the title depends on it.

@@ -1,4 +1,4 @@
-# Survey questions — precommit-template
+# Survey questions — repo-template
 
 Every question is defined in `copier.yaml`.
 Answers are recorded in `.copier-answers.yaml` and replayed on `copier update`.

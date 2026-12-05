@@ -4,7 +4,7 @@
     // The shared preset that other repos also extend. Presets resolve from the default
     // branch, so edits under .github/renovate/ take effect only after merge to main,
     // and then for every consuming repo at once.
-    "local>ninerealmlabs/precommit-template//.github/renovate/default.json5",
+    "local>ninerealmlabs/repo-template//.github/renovate/default.json5",
   ],
   "github-actions": {
     // The template's workflows sit under a directory named by a Jinja expression, which the manager's

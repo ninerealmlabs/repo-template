@@ -10,7 +10,7 @@ _jinja_extensions:
   - extensions/detect.py:DetectExtension
 _subdirectory: template
 _message_after_copy: &postmessage |
-  Your pre-commit configuration has been generated.
+  Your repo configuration has been generated.
   You should:
   1. Review and commit these changes
   2. Run `{{ hook_runner }} run --all-files` to ensure your repo's current state matches the configured rules

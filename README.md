@@ -1,10 +1,10 @@
-# Pre-commit Template
+# Repo Template
 
-Provides a set of configuration files to standardize [pre-commit](https://pre-commit.com/) hooks across repos.
+Sets up a repo to the ninerealmlabs standard: git hooks with their tool configurations, a default-ignore `.gitignore`, and GitHub setup (a Renovate config and CI workflows).
 
 Hooks are declared in a `.pre-commit-config.yaml`, which is read by both [prek](https://github.com/j178/prek) (the default runner) and [pre-commit](https://pre-commit.com/) itself.
 
-[copier](https://copier.readthedocs.io/) is used to render a pre-commit config and associated tool configurations based on answers to a survey during the setup phase.
+[copier](https://copier.readthedocs.io/) renders these files from your answers to a survey.
 
 ## Quick Start
 
@@ -34,7 +34,7 @@ Substitute `pre-commit` for `prek` in the commands below if that is the runner y
 1. Run `copier` in your local repo
 
    ```sh
-   copier copy --trust "gh:ninerealmlabs/precommit-template" "$(git rev-parse --show-toplevel)"
+   copier copy --trust "gh:ninerealmlabs/repo-template" "$(git rev-parse --show-toplevel)"
    ```
 
 2. Answer the questionnaire
@@ -105,7 +105,7 @@ Copier writes the file only when the project has none, so an existing `.gitignor
 With `github` on (the default), the template writes `.github/renovate.json5`, which extends this repo's shared Renovate preset:
 
 ```json5
-extends: ["github>ninerealmlabs/precommit-template//.github/renovate/default.json5"]
+extends: ["github>ninerealmlabs/repo-template//.github/renovate/default.json5"]
 ```
 
 Renovate reads the preset from this repo's default branch on every run, so a change to the preset reaches every project that extends it without a `copier update`.
@@ -199,16 +199,16 @@ If these tools are not available in your `$PATH`, the corresponding hooks will f
 
 The documentation site publishes machine-readable context so an agent can apply and maintain this template without being walked through it:
 
-| Artifact                                                                          | Contents                                                  |
-| --------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| [Agent skill](https://ninerealmlabs.github.io/precommit-template/skills.html)     | Workflows, gotchas, and references for using the template |
-| [llms.txt](https://ninerealmlabs.github.io/precommit-template/llms.txt)           | Indexed overview: commands, questions, detection behavior |
-| [llms-full.txt](https://ninerealmlabs.github.io/precommit-template/llms-full.txt) | Full context in one file, including troubleshooting       |
+| Artifact                                                                     | Contents                                                  |
+| ---------------------------------------------------------------------------- | --------------------------------------------------------- |
+| [Agent skill](https://ninerealmlabs.github.io/repo-template/skills.html)     | Workflows, gotchas, and references for using the template |
+| [llms.txt](https://ninerealmlabs.github.io/repo-template/llms.txt)           | Indexed overview: commands, questions, detection behavior |
+| [llms-full.txt](https://ninerealmlabs.github.io/repo-template/llms-full.txt) | Full context in one file, including troubleshooting       |
 
 Install the skill into an agent with:
 
 ```sh
-great-docs skill install https://ninerealmlabs.github.io/precommit-template/
+great-docs skill install https://ninerealmlabs.github.io/repo-template/
 ```
 
 ## Local development
@@ -235,11 +235,11 @@ great-docs skill install https://ninerealmlabs.github.io/precommit-template/
 
 3. Test updates
 
-   You can run `precommit-template` to update itself using:
+   You can run `repo-template` to update itself using:
 
    ```sh
-   # use current branch's committed files ("HEAD") to run precommit-template on itself
-   copier recopy --trust --vcs-ref "HEAD" /path/to/precommit-template  --answers-file .copier-answers.yaml
+   # use current branch's committed files ("HEAD") to run repo-template on itself
+   copier recopy --trust --vcs-ref "HEAD" /path/to/repo-template  --answers-file .copier-answers.yaml
    ```
 
    `--trust` is required: `copier.yaml` loads `extensions/detect.py`, which inspects the target repo to detect the `hook_runner` and `web_format_tool` values.

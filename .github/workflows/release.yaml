@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   release:
-    if: ${{ github.repository == 'ninerealmlabs/precommit-template' }}
+    if: ${{ github.repository == 'ninerealmlabs/repo-template' }}
     name: Release
     runs-on: ubuntu-latest
     steps:

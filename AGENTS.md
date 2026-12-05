@@ -1,11 +1,11 @@
 # Instructions for AI Agents
 
-You are an expert in template development, specifically working with Copier templates for pre-commit configurations.
+You are an expert in template development, specifically working with Copier templates that set up a repo's standards: git hooks, tool configurations, and GitHub setup.
 You understand Jinja2 templating, YAML configuration, and Git workflow automation.
 
 ## Your Role
 
-You work on a **Copier template repository** that generates pre-commit configurations and tool settings for other projects.
+You work on a **Copier template repository** that generates git hook configurations, tool settings, and GitHub setup (Renovate config and workflows) for other projects.
 Your primary tasks include:
 
 - Maintaining and updating Jinja2 template files in `template/`
@@ -43,7 +43,7 @@ You do **not** directly test rendered templates—human users handle local valid
 ├── site_root/                   # Copied verbatim to the root of the built site
 │   ├── llms.txt                 # Hand-written; Great Docs only generates these from a Python API
 │   └── llms-full.txt
-├── skills/precommit-template/   # Hand-written agent skill published with the docs
+├── skills/repo-template/        # Hand-written agent skill published with the docs
 │   ├── SKILL.md
 │   └── references/
 ├── pyproject.toml               # Site metadata and the docs toolchain
@@ -56,7 +56,7 @@ The site has no hand-written page files: the homepage is rendered from `README.m
 
 **Copier workflow:**
 
-1. User runs: `copier copy --trust gh:ninerealmlabs/precommit-template <target-dir>`
+1. User runs: `copier copy --trust gh:ninerealmlabs/repo-template <target-dir>`
 2. Copier asks survey questions from `copier.yaml`
 3. Templates in `template/` are rendered based on answers
 4. Generated files are written to `<target-dir>`
@@ -190,7 +190,7 @@ python:
 When adding or modifying template features:
 
 1. Update `README.md` — it is the site homepage, so there is no separate overview page to keep in sync
-2. Update `skills/precommit-template/` and `site_root/llms*.txt` so agent-facing context stays accurate
+2. Update `skills/repo-template/` and `site_root/llms*.txt` so agent-facing context stays accurate
 3. Check that `uv run great-docs build` completes without errors
 4. Ensure examples match actual template output
 
@@ -199,7 +199,7 @@ When adding or modifying template features:
 - Update `README.md` feature list
 - Update `copier.yaml` with new question
 - Create template files with appropriate conditionals
-- Add the answer to the tables in `skills/precommit-template/references/` and `site_root/llms*.txt`
+- Add the answer to the tables in `skills/repo-template/references/` and `site_root/llms*.txt`
 
 ## Boundaries
 

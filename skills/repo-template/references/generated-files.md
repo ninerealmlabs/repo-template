@@ -1,4 +1,4 @@
-# Generated files — precommit-template
+# Generated files — repo-template
 
 What the template writes into a target repository, and which hook reads each file.
 
