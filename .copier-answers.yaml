@@ -1,14 +1,16 @@
 # Changes here will be overwritten by Copier
-_commit: 2026.2.0-6-gb38d24d
+_commit: 2026.12.0-13-ge410684
 _src_path: .
 ai: true
 conventional_commits: true
 docker: false
 editorconfig: true
+github: true
+github_actions: true
 markdown: true
+markdown_render_check: false
 python: true
 shell: true
 typos: true
 web_format: true
-web_format_tool: biome
 yaml: true

@@ -116,6 +116,9 @@ repos:
         files: ^template/.*/workflows/[^/]+\.ya?ml$
       # check-github-workflows does not cover composite actions
       - id: check-github-actions
+  # Lint: GitHub Actions security posture (unpinned actions, excessive
+  # permissions, credential persistence, template injection, cache poisoning).
+  # check-jsonschema above only validates shape, not security.
   # renovate: datasource=github-tags depName=zizmorcore/zizmor-pre-commit
   - repo: https://github.com/zizmorcore/zizmor-pre-commit
     rev: "v1.32.0"
@@ -174,7 +177,7 @@ repos:
     hooks:
       # - id: rumdl      # Lint only (fails on issues)
       #   stages: [pre-commit]
-      - id: rumdl-fmt  # Auto-format (fixes what it can)
+      - id: rumdl-fmt # Auto-format (fixes what it can)
         stages: [pre-commit]
   # renovate: datasource=github-tags depName=astral-sh/ruff-pre-commit
   - repo: https://github.com/astral-sh/ruff-pre-commit
@@ -186,7 +189,7 @@ repos:
         stages: [pre-commit]
       - id: ruff-format
         name: Format with Ruff
-        types_or: [python, pyi, jupyter, markdown]  # also formats python blocks in md
+        types_or: [python, pyi, jupyter, markdown] # also formats python blocks in md
         stages: [pre-commit]
   # renovate: datasource=github-tags depName=kynan/nbstripout
   - repo: https://github.com/kynan/nbstripout
