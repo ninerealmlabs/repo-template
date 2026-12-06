@@ -1,7 +1,8 @@
 ---
 # Approves a Renovate PR once Renovate turns on auto-merge, so a ruleset that requires one approval does not
 # hold it open. Runs only in organization repos; personal repos do not require approvals.
-# Needs the setting "Allow GitHub Actions to create and approve pull requests".
+# Needs the setting "Allow GitHub Actions to create and approve pull requests", and the variable
+# `BOT_APP_SLUG` set to the slug of the GitHub App that runs Renovate. Without the variable it approves nothing.
 #
 # `pull_request_target` runs this file as it is on the base branch, so a PR cannot edit the checks below
 # to approve itself. The job checks out no code and runs nothing from the PR.
@@ -9,7 +10,7 @@ name: "Renovate approve"
 
 on: # yamllint disable-line rule:truthy
   pull_request_target: # zizmor: ignore[dangerous-triggers]
-    # `synchronize` approves again after Renovate rebases, in case the ruleset dismisses stale approvals.
+    # The ruleset removes an approval when someone pushes, so `synchronize` approves again after Renovate rebases.
     types: [auto_merge_enabled, synchronize]
 
 permissions: {}
@@ -17,10 +18,14 @@ permissions: {}
 jobs:
   approve:
     name: Approve
-    # Only a GitHub App can open a PR as a `Bot` user, and Renovate's branches start with `renovate/`.
+    # A GitHub App acts as `<slug>[bot]`, and only that app can. Both the PR's author and the account that
+    # caused this run (the pusher, or whoever turned on auto-merge) must be the Renovate app, so a commit a
+    # collaborator pushes to a Renovate branch is never approved.
     if: >-
       github.event.repository.owner.type == 'Organization'
-      && github.event.pull_request.user.type == 'Bot'
+      && vars.BOT_APP_SLUG != ''
+      && github.event.pull_request.user.login == format('{0}[bot]', vars.BOT_APP_SLUG)
+      && github.event.sender.login == format('{0}[bot]', vars.BOT_APP_SLUG)
       && startsWith(github.event.pull_request.head.ref, 'renovate/')
       && github.event.pull_request.head.repo.full_name == github.repository
       && github.event.pull_request.auto_merge != null

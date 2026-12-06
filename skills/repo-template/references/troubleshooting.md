@@ -143,3 +143,10 @@ The script keeps a required check once it has added it.
 
 **Fix**: if the branch predates the workflow, update it from the default branch.
 If the workflow was deleted, restore it with `copier update --trust`.
+
+### Renovate PRs in an organization repo wait for approval
+
+**Cause**: `renovate-approve.yaml` approves only when the variable `BOT_APP_SLUG` names the Renovate app, and GitHub Actions is allowed to approve PRs.
+
+**Fix**: set `BOT_APP_SLUG`, as an organization or repo variable, to the app's slug: the name in its PRs' author `<slug>[bot]` and in `https://github.com/apps/<slug>`, not the app ID or client ID.
+Then turn on "Allow GitHub Actions to create and approve pull requests".

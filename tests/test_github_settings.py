@@ -57,6 +57,7 @@ def test_user_branch_ruleset_lets_admin_bypass_always_and_needs_no_approval() ->
     pr = rule(ruleset, "pull_request")["parameters"]
     assert pr["required_approving_review_count"] == 0
     assert pr["required_review_thread_resolution"] is False
+    assert pr["dismiss_stale_reviews_on_push"] is False
     assert pr["allowed_merge_methods"] == ["squash"]
     assert {"deletion", "non_fast_forward", "required_linear_history", "required_signatures"} <= {
         r["type"] for r in ruleset["rules"]
@@ -69,6 +70,9 @@ def test_org_branch_ruleset_lets_admin_bypass_only_through_a_pr_and_needs_one_ap
     pr = rule(ruleset, "pull_request")["parameters"]
     assert pr["required_approving_review_count"] == 1
     assert pr["required_review_thread_resolution"] is True
+    # A push after approval must not keep the approval, or a collaborator could add unreviewed
+    # commits to an approved Renovate PR.
+    assert pr["dismiss_stale_reviews_on_push"] is True
 
 
 def test_no_checks_means_no_status_check_rule() -> None:

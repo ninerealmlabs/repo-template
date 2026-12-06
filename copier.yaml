@@ -18,6 +18,7 @@ _message_after_copy: &postmessage |
   {%- if github %}
   4. On GitHub, install the GitHub App that runs Renovate on this repo
   5. Add the app's client ID as the variable `BOT_APP_CLIENT_ID` and its private key as the secret `BOT_APP_PRIVATE_KEY`
+  6. In an organization repo, also add the variable `BOT_APP_SLUG`, so Renovate PRs get approved. Its value is the app's slug: the name its PRs show as author, without `[bot]`
   {%- endif %}
 _message_after_update: *postmessage
 _templates_suffix: .jinja

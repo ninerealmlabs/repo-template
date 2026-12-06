@@ -139,7 +139,12 @@ What each answer produces:
   commit subject; its status check is `pr-title`.
   renovate-approve.yaml approves a Renovate PR once Renovate turns on
   auto-merge, in organization repos only, and needs the setting "Allow
-  GitHub Actions to create and approve pull requests".
+  GitHub Actions to create and approve pull requests" plus the variable
+  BOT_APP_SLUG, an organization or repo variable holding the Renovate app's
+  slug: the name in https://github.com/apps/<slug> and in its PR author
+  `<slug>[bot]`, not the app ID or client ID. It approves only when that app
+  opened the PR and caused the event; without the variable it approves
+  nothing.
 - github_actions -> no config file; check-github-workflows and
   check-github-actions hooks (SchemaStore validation of workflow and
   composite-action files) and the zizmor hook (security audit: unpinned
@@ -364,6 +369,11 @@ A PR waits forever on `prek` or `pr-title`
   The ruleset requires the check and no workflow on the PR's branch
   reports it. Update a branch that predates the workflow from the default
   branch; restore a deleted workflow with `copier update --trust`.
+
+Renovate PRs in an organization repo wait for approval
+  Set the variable BOT_APP_SLUG (organization or repo) to the Renovate
+  app's slug, the name in its PR author `<slug>[bot]`, and
+  turn on "Allow GitHub Actions to create and approve pull requests".
 
 ----------------------------------------------------------------------
 Template repository layout

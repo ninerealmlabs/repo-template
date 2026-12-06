@@ -11,7 +11,8 @@ The policy depends on whether the owner is a user or an organization:
   only merge method. Tags can be created, moved, or deleted only by an admin or the bot app.
 - User: an admin can bypass the branch rules at any time, including a direct push. No approvals.
 - Organization: an admin can bypass the branch rules only by merging a PR. A PR needs one approval
-  and resolved conversations. GitHub Actions may approve PRs, which the Renovate approval workflow needs.
+  and resolved conversations, and a push after approval removes the approval. GitHub Actions may
+  approve PRs, which the Renovate approval workflow needs.
 
 A status check is required only when its workflow exists on the default branch (`prek.yaml` gives
 `prek`, `pr-title.yaml` gives `pr-title`). Checks already required by this script's ruleset are kept.
@@ -119,7 +120,9 @@ def branch_ruleset(owner_is_org: bool, checks: Iterable[str]) -> dict[str, Any]:
             "type": "pull_request",
             "parameters": {
                 "allowed_merge_methods": ["squash"],
-                "dismiss_stale_reviews_on_push": False,
+                # A push after approval removes the approval, so the approval workflow's approval of a
+                # Renovate PR does not carry over to commits a collaborator adds later.
+                "dismiss_stale_reviews_on_push": owner_is_org,
                 "require_code_owner_review": False,
                 "require_last_push_approval": False,
                 "required_approving_review_count": 1 if owner_is_org else 0,

@@ -128,6 +128,13 @@ Copier updates them like any other rendered file, and every action in them is pi
 `pr-title.yaml` exists because a squash merge uses the PR title as the commit subject, and the `commit-msg` hook never sees that title.
 `renovate-approve.yaml` lets Renovate auto-merge where a ruleset requires one approval.
 It needs the organization setting "Allow GitHub Actions to create and approve pull requests", and it skips personal repos.
+It also needs the variable `BOT_APP_SLUG`, set to the slug of the GitHub App that runs Renovate.
+The slug is the app's name as it appears in the app's URL, `https://github.com/apps/<slug>`, and in the author of its PRs, `<slug>[bot]`; it is not the app ID or the client ID.
+For example, an app whose PRs show the author `my-renovate-bot[bot]` has the slug `my-renovate-bot`.
+Set it as an organization variable to cover every repo, or as a repo variable on each repo if you are not an organization admin.
+Personal repos do not need it.
+It approves only when that app opened the PR and that app caused the event (pushed the commit or turned on auto-merge), so a commit a collaborator pushes to a Renovate branch is never approved.
+Without the variable it approves nothing, and Renovate PRs wait for a human approval.
 A repo that already has a workflow with one of these names gets a conflict on `copier update`; keep one version.
 
 ### GitHub rulesets and repo settings
@@ -135,15 +142,15 @@ A repo that already has a workflow with one of these names gets a conflict on `c
 Copier writes files only, so GitHub settings come from a separate script, `scripts/github_settings.py`.
 It applies one policy to every active repo of a GitHub user or organization: not archived, not a fork, and, for a user account, public.
 
-| Setting                 | User account                                                            | Organization                           |
-| ----------------------- | ----------------------------------------------------------------------- | -------------------------------------- |
-| Default branch          | PR, signed commits, no force-push/deletion                              | Same                                   |
-| Approvals               | None                                                                    | One, and resolved conversations        |
-| Admin bypass            | Always, including a direct push                                         | Only by merging a PR                   |
-| Merge method            | Squash only                                                             | Same                                   |
-| Tags                    | Only an admin or the bot app                                            | Same                                   |
-| Actions may approve PRs | No                                                                      | Yes (`renovate-approve.yaml` needs it) |
-| Required status checks  | `prek` and `pr-title`, when their workflow exists on the default branch | Same                                   |
+| Setting                 | User account                                                            | Organization                                                                |
+| ----------------------- | ----------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| Default branch          | PR, signed commits, no force-push/deletion                              | Same                                                                        |
+| Approvals               | None                                                                    | One, and resolved conversations; a push after approval removes the approval |
+| Admin bypass            | Always, including a direct push                                         | Only by merging a PR                                                        |
+| Merge method            | Squash only                                                             | Same                                                                        |
+| Tags                    | Only an admin or the bot app                                            | Same                                                                        |
+| Actions may approve PRs | No                                                                      | Yes (`renovate-approve.yaml` needs it)                                      |
+| Required status checks  | `prek` and `pr-title`, when their workflow exists on the default branch | Same                                                                        |
 
 The script also sets the `GITHUB_TOKEN` default to read-only, turns on auto-merge and branch deletion after merge, and turns on Dependabot alerts.
 Public repos also get secret scanning, push protection, and private vulnerability reporting.
@@ -175,6 +182,8 @@ These follow from the standard, so fix the repo rather than loosening the settin
   The ruleset requires the check, and no workflow on the PR's branch reports it.
   If the branch predates the workflow, update it from the default branch.
   If the workflow was deleted, restore it with `copier update --trust`; the script keeps a required check once it has added it.
+- **Renovate PRs in an organization repo wait for approval.**
+  Set the variable `BOT_APP_SLUG` (organization or repo) to the Renovate app's slug, the name in its PRs' author `<slug>[bot]`, and turn on "Allow GitHub Actions to create and approve pull requests".
 
 ### Markdown render check (optional)
 
