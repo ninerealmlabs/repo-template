@@ -128,6 +128,11 @@ What each answer produces:
   github>ninerealmlabs/repo-template//.github/renovate/default.json5,
   which Renovate reads from this template repo's default branch on every
   run, so preset changes reach the project without a copier update.
+  The preset auto-merges hook patch releases, GitHub Actions minor, patch,
+  and digest updates, and trusted container digests. To turn auto-merge
+  off for one project, add
+  `packageRules: [{ matchPackageNames: ["*"], automerge: false }]` to its
+  .github/renovate.json5; a project's rules apply after the preset's.
   Also .github/workflows/, updated by copier like any rendered file, with
   every action pinned to a commit SHA:
   renovate.yaml runs Renovate every 6 hours as your own GitHub App and

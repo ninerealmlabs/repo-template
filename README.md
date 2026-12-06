@@ -114,6 +114,21 @@ Copier writes the file only when it is absent, so a project's own Renovate setti
 Renovate reads `.github/renovate.json5` before `.renovaterc*`, so a project with a `.renovaterc*` file should move its settings into `.github/renovate.json5` and delete the old file.
 A project with `renovate.json` or `renovate.json5` at the root keeps using that file, and the rendered one is unused.
 
+The preset turns on auto-merge for these updates, once their release is old enough and the PR's required checks pass:
+
+- patch releases of the pre-commit hooks the template installs
+- minor, patch, and digest updates of GitHub Actions
+- digest updates of `ghcr.io/ahgraber/**` and `ghcr.io/ninerealmlabs/**` container images
+
+To review every Renovate PR by hand in one project instead, add this rule to its `.github/renovate.json5`.
+A project's own rules apply after the preset's, so this rule wins:
+
+```json5
+packageRules: [{ matchPackageNames: ["*"], automerge: false }],
+```
+
+With auto-merge off, `renovate-approve.yaml` never runs, because it starts only when Renovate turns on auto-merge for a PR.
+
 `github` also writes these workflows to `.github/workflows/`.
 Copier updates them like any other rendered file, and every action in them is pinned to a commit SHA.
 
