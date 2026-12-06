@@ -43,6 +43,9 @@ You do **not** directly test rendered templates—human users handle local valid
 ├── site_root/                   # Copied verbatim to the root of the built site
 │   ├── llms.txt                 # Hand-written; Great Docs only generates these from a Python API
 │   └── llms-full.txt
+├── scripts/
+│   └── github_settings.py       # Applies GitHub rulesets and repo settings (run by hand, never rendered)
+├── tests/                       # Tests for scripts/ (never rendered)
 ├── skills/repo-template/        # Hand-written agent skill published with the docs
 │   ├── SKILL.md
 │   └── references/

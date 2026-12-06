@@ -28,6 +28,9 @@ kept current with `copier update`.
 - `copier recopy --trust --answers-file .copier-answers.yaml`: re-render with the recorded answers
 - `prek run --all-files`: run every hook
 - `prek install`: install the git hooks
+- `scripts/github_settings.py OWNER [--repo NAME ...] [--bot-app SLUG] [--apply]`: apply the standard
+  GitHub rulesets and repo settings to a user's or organization's repos; prints the plan without `--apply`.
+  Needs `gh` logged in as a repo admin (plus `admin:org` for organizations)
 
 `--trust` is required: `copier.yaml` loads `extensions/detect.py` as a Jinja extension.
 

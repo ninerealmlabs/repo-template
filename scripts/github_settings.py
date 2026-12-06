@@ -1,0 +1,414 @@
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = []
+# ///
+"""Apply the standard rulesets and repository settings to every active repo of a GitHub owner.
+
+The policy depends on whether the owner is a user or an organization:
+
+- Both: the default branch needs a PR, signed commits, and no force-push or deletion. Squash is the
+  only merge method. Tags can be created, moved, or deleted only by an admin or the bot app.
+- User: an admin can bypass the branch rules at any time, including a direct push. No approvals.
+- Organization: an admin can bypass the branch rules only by merging a PR. A PR needs one approval
+  and resolved conversations. GitHub Actions may approve PRs, which the Renovate approval workflow needs.
+
+A status check is required only when its workflow exists on the default branch (`prek.yaml` gives
+`prek`, `pr-title.yaml` gives `pr-title`). Checks already required by this script's ruleset are kept.
+
+Rulesets are matched by name, so running the script again updates them in place. Other rulesets and
+classic branch protection are reported, never changed. Without `--apply`, the script only reads.
+
+Requires `gh`, authenticated as an admin of the repos. Organization-level settings also need the
+`admin:org` scope (`gh auth refresh -h github.com -s admin:org`).
+
+Usage:
+    scripts/github_settings.py OWNER [--repo NAME ...] [--bot-app SLUG] [--apply] [--verbose]
+"""
+
+from __future__ import annotations
+
+import argparse
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, field
+import json
+import re
+import subprocess
+import sys
+from typing import Any
+
+BRANCH_RULESET = "standard: default branch"
+TAG_RULESET = "standard: tags"
+
+# Workflow file on the default branch -> the status check its job reports.
+WORKFLOW_CHECKS = {"prek.yaml": "prek", "pr-title.yaml": "pr-title"}
+# GitHub Actions' app ID. Pinning a check to it stops another app from posting a passing status
+# under the same name.
+GITHUB_ACTIONS_APP_ID = 15368
+# The built-in "Repository admin" role.
+ADMIN_ROLE_ID = 5
+
+MUTATING = frozenset({"PATCH", "POST", "PUT"})
+
+
+# --- Policy (pure) ------------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Request:
+    """One GitHub API call the plan makes."""
+
+    method: str
+    path: str
+    summary: str
+    body: Mapping[str, Any] | None = None
+
+
+@dataclass(frozen=True)
+class RepoFacts:
+    """What the plan needs to know about one repo, read from GitHub."""
+
+    owner: str
+    name: str
+    owner_is_org: bool
+    private: bool
+    workflows: frozenset[str]
+    # Ruleset name -> (id, full ruleset), for every ruleset defined on the repo itself.
+    rulesets: Mapping[str, tuple[int, Mapping[str, Any]]]
+    classic_protection: bool
+    bot_app_id: int | None
+    # False when GitHub answers 403: rulesets on private repos need a paid plan.
+    rulesets_available: bool = True
+
+
+def _admin_bypass(owner_is_org: bool) -> dict[str, Any]:
+    return {
+        "actor_id": ADMIN_ROLE_ID,
+        "actor_type": "RepositoryRole",
+        "bypass_mode": "pull_request" if owner_is_org else "always",
+    }
+
+
+def existing_checks(ruleset: Mapping[str, Any] | None) -> list[str]:
+    """Return the status check names a ruleset already requires."""
+    if not ruleset:
+        return []
+    return [
+        check["context"]
+        for rule in ruleset.get("rules", [])
+        if rule.get("type") == "required_status_checks"
+        for check in rule.get("parameters", {}).get("required_status_checks", [])
+    ]
+
+
+def required_checks(workflows: Iterable[str], current: Iterable[str]) -> list[str]:
+    """Return the checks to require: those already required, plus those whose workflow exists."""
+    detected = {WORKFLOW_CHECKS[w] for w in workflows if w in WORKFLOW_CHECKS}
+    return sorted(detected | set(current))
+
+
+def branch_ruleset(owner_is_org: bool, checks: Iterable[str]) -> dict[str, Any]:
+    """Return the default-branch ruleset."""
+    rules: list[dict[str, Any]] = [
+        {"type": "deletion"},
+        {"type": "non_fast_forward"},
+        # Blocks merge commits from every path, including a direct push through the bypass.
+        {"type": "required_linear_history"},
+        {"type": "required_signatures"},
+        {
+            "type": "pull_request",
+            "parameters": {
+                "allowed_merge_methods": ["squash"],
+                "dismiss_stale_reviews_on_push": False,
+                "require_code_owner_review": False,
+                "require_last_push_approval": False,
+                "required_approving_review_count": 1 if owner_is_org else 0,
+                "required_review_thread_resolution": owner_is_org,
+            },
+        },
+    ]
+    contexts = list(checks)
+    if contexts:
+        rules.append(
+            {
+                "type": "required_status_checks",
+                "parameters": {
+                    "do_not_enforce_on_create": True,
+                    "strict_required_status_checks_policy": False,
+                    "required_status_checks": [
+                        {"context": c, "integration_id": GITHUB_ACTIONS_APP_ID} for c in contexts
+                    ],
+                },
+            }
+        )
+    return {
+        "name": BRANCH_RULESET,
+        "target": "branch",
+        "enforcement": "active",
+        "conditions": {"ref_name": {"include": ["~DEFAULT_BRANCH"], "exclude": []}},
+        "bypass_actors": [_admin_bypass(owner_is_org)],
+        "rules": rules,
+    }
+
+
+def tag_ruleset(bot_app_id: int | None) -> dict[str, Any]:
+    """Return the tag ruleset. Tag rules allow only `always` bypass, for users and orgs alike."""
+    bypass = [{"actor_id": ADMIN_ROLE_ID, "actor_type": "RepositoryRole", "bypass_mode": "always"}]
+    if bot_app_id is not None:
+        bypass.append({"actor_id": bot_app_id, "actor_type": "Integration", "bypass_mode": "always"})
+    return {
+        "name": TAG_RULESET,
+        "target": "tag",
+        "enforcement": "active",
+        "conditions": {"ref_name": {"include": ["~ALL"], "exclude": []}},
+        "bypass_actors": bypass,
+        "rules": [{"type": "creation"}, {"type": "update"}, {"type": "deletion"}, {"type": "non_fast_forward"}],
+    }
+
+
+def repo_settings(private: bool) -> dict[str, Any]:
+    """Return the repository settings for `PATCH /repos/{owner}/{repo}`."""
+    settings: dict[str, Any] = {
+        "allow_squash_merge": True,
+        "allow_merge_commit": False,
+        "allow_rebase_merge": False,
+        "squash_merge_commit_title": "PR_TITLE",
+        "squash_merge_commit_message": "COMMIT_MESSAGES",
+        "allow_auto_merge": True,
+        "delete_branch_on_merge": True,
+        "allow_update_branch": True,
+    }
+    # Secret scanning is free only on public repos; a private repo needs a paid add-on.
+    if not private:
+        settings["security_and_analysis"] = {
+            "secret_scanning": {"status": "enabled"},
+            "secret_scanning_push_protection": {"status": "enabled"},
+        }
+    return settings
+
+
+def _upsert(facts: RepoFacts, ruleset: dict[str, Any]) -> Request:
+    base = f"/repos/{facts.owner}/{facts.name}/rulesets"
+    if ruleset["name"] in facts.rulesets:
+        ruleset_id, _ = facts.rulesets[ruleset["name"]]
+        return Request("PUT", f"{base}/{ruleset_id}", f"update ruleset '{ruleset['name']}'", ruleset)
+    return Request("POST", base, f"create ruleset '{ruleset['name']}'", ruleset)
+
+
+def plan_repo(facts: RepoFacts) -> list[Request]:
+    """Return the API calls that bring one repo to the standard."""
+    repo = f"/repos/{facts.owner}/{facts.name}"
+    current = facts.rulesets.get(BRANCH_RULESET, (0, None))[1]
+    checks = required_checks(facts.workflows, existing_checks(current))
+    plan = [
+        Request("PATCH", repo, "squash-only merges, auto-merge, branch cleanup", repo_settings(facts.private)),
+        Request(
+            "PUT",
+            f"{repo}/actions/permissions/workflow",
+            "read-only GITHUB_TOKEN" + (", Actions may approve PRs" if facts.owner_is_org else ""),
+            {"default_workflow_permissions": "read", "can_approve_pull_request_reviews": facts.owner_is_org},
+        ),
+        Request("PUT", f"{repo}/vulnerability-alerts", "Dependabot alerts"),
+    ]
+    if not facts.private:
+        plan.append(Request("PUT", f"{repo}/private-vulnerability-reporting", "private vulnerability reporting"))
+    if not facts.rulesets_available:
+        return plan
+    branch = _upsert(facts, branch_ruleset(facts.owner_is_org, checks))
+    plan.append(Request(branch.method, branch.path, f"{branch.summary}; checks: {checks or 'none'}", branch.body))
+    plan.append(_upsert(facts, tag_ruleset(facts.bot_app_id)))
+    return plan
+
+
+def notices(facts: RepoFacts) -> list[str]:
+    """Return what the script leaves alone but the owner should look at."""
+    if not facts.rulesets_available:
+        return ["rulesets skipped: GitHub refused them (HTTP 403); private repos need a paid plan for rulesets"]
+    found = [
+        f"also has ruleset '{name}' (id {rid}); its rules stack with the standard ones"
+        for name, (rid, _) in facts.rulesets.items()
+        if name not in {BRANCH_RULESET, TAG_RULESET}
+    ]
+    if facts.classic_protection:
+        found.append("also has classic branch protection on the default branch; its rules stack with the ruleset")
+    if facts.bot_app_id is None:
+        found.append(
+            "no --bot-app given, so only admins can create tags; a release workflow that tags as the app fails"
+        )
+    return found
+
+
+# --- GitHub access (effects) --------------------------------------------------------------------
+
+
+class GhError(Exception):
+    """A `gh api` call that GitHub answered with an error status."""
+
+    def __init__(self, status: int | None, message: str) -> None:
+        super().__init__(f"HTTP {status}: {message}" if status else message)
+        self.status = status
+
+
+@dataclass
+class Gh:
+    """Thin wrapper over `gh api`. Tests replace it with a fake."""
+
+    calls: list[tuple[str, str]] = field(default_factory=list)
+
+    def api(self, method: str, path: str, body: Mapping[str, Any] | None = None, *, paginate: bool = False) -> Any:
+        """Call the API and return the parsed JSON body (None when empty). Raise GhError on failure."""
+        self.calls.append((method, path))
+        args = ["gh", "api", "--method", method, "-H", "X-GitHub-Api-Version: 2022-11-28", path]
+        if paginate:
+            args += ["--paginate", "--slurp"]
+        if body is not None:
+            args += ["--input", "-"]
+        proc = subprocess.run(  # noqa: S603 -- fixed argv, no shell
+            args,
+            input=json.dumps(body) if body is not None else None,
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+        )
+        if proc.returncode != 0:
+            match = re.search(r"HTTP (\d{3})", proc.stderr)
+            raise GhError(int(match.group(1)) if match else None, proc.stderr.strip() or proc.stdout.strip())
+        data = json.loads(proc.stdout) if proc.stdout.strip() else None
+        if paginate and isinstance(data, list):  # --slurp wraps each page in an outer list
+            return [item for page in data for item in page]
+        return data
+
+
+def owner_is_org(gh: Gh, owner: str) -> bool:
+    """Return whether the owner is an organization rather than a user."""
+    return gh.api("GET", f"/users/{owner}")["type"] == "Organization"
+
+
+def list_repos(gh: Gh, owner: str, is_org: bool) -> list[dict[str, Any]]:
+    """Return the owner's active repos: not archived, not forks, and public for a user account.
+
+    Rulesets on a user's private repos need GitHub Pro, so those are out of scope.
+    """
+    path = f"/orgs/{owner}/repos?type=all&per_page=100" if is_org else f"/users/{owner}/repos?type=owner&per_page=100"
+    repos = gh.api("GET", path, paginate=True)
+    return [r for r in repos if not r["archived"] and not r["fork"] and (is_org or not r["private"])]
+
+
+def gather_facts(gh: Gh, owner: str, repo: Mapping[str, Any], is_org: bool, bot_app_id: int | None) -> RepoFacts:
+    """Read the repo's workflows, rulesets, and classic branch protection."""
+    base = f"/repos/{owner}/{repo['name']}"
+    try:
+        entries = gh.api("GET", f"{base}/contents/.github/workflows")
+        workflows = frozenset(e["name"] for e in entries)
+    except GhError as err:
+        if err.status != 404:
+            raise
+        workflows = frozenset()
+    rulesets: dict[str, tuple[int, Mapping[str, Any]]] = {}
+    try:
+        summaries = gh.api("GET", f"{base}/rulesets?includes_parents=false&per_page=100", paginate=True)
+    except GhError as err:
+        if err.status != 403:
+            raise
+        return RepoFacts(owner, repo["name"], is_org, repo["private"], workflows, {}, False, bot_app_id, False)
+    for summary in summaries:
+        # The list omits rules; the single-ruleset call has them.
+        rulesets[summary["name"]] = (summary["id"], gh.api("GET", f"{base}/rulesets/{summary['id']}"))
+    try:
+        gh.api("GET", f"{base}/branches/{repo['default_branch']}/protection")
+        classic = True
+    except GhError as err:
+        if err.status not in {403, 404}:
+            raise
+        classic = False
+    return RepoFacts(owner, repo["name"], is_org, repo["private"], workflows, rulesets, classic, bot_app_id)
+
+
+@dataclass(frozen=True)
+class Outcome:
+    repo: str
+    summary: str
+    error: str | None = None
+
+
+def run_repo(gh: Gh, facts: RepoFacts, *, apply: bool, verbose: bool) -> list[Outcome]:
+    """Run (or, without apply, print) one repo's plan. A failed call does not stop the rest."""
+    outcomes = []
+    for req in plan_repo(facts):
+        prefix = "" if apply else "would "
+        print(f"  {prefix}{req.method} {req.path}: {req.summary}")
+        if verbose and req.body is not None:
+            print("    " + json.dumps(req.body, indent=2).replace("\n", "\n    "))
+        if not apply:
+            continue
+        try:
+            gh.api(req.method, req.path, req.body)
+            outcomes.append(Outcome(facts.name, req.summary))
+        except GhError as err:
+            print(f"    FAILED: {err}")
+            outcomes.append(Outcome(facts.name, req.summary, str(err)))
+    for note in notices(facts):
+        print(f"  note: {note}")
+    return outcomes
+
+
+def main(argv: list[str] | None = None, gh: Gh | None = None) -> int:
+    """Run the script; return 1 if any API call failed."""
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("owner", help="GitHub user or organization")
+    parser.add_argument("--repo", action="append", default=[], help="limit to this repo (repeatable)")
+    parser.add_argument("--bot-app", help="slug of the GitHub App allowed to create tags")
+    parser.add_argument("--apply", action="store_true", help="make the changes; without it, only read and print")
+    parser.add_argument("--verbose", action="store_true", help="print each request body")
+    args = parser.parse_args(argv)
+    gh = gh or Gh()
+
+    is_org = owner_is_org(gh, args.owner)
+    bot_app_id = gh.api("GET", f"/apps/{args.bot_app}")["id"] if args.bot_app else None
+    repos = list_repos(gh, args.owner, is_org)
+    if args.repo:
+        repos = [r for r in repos if r["name"] in set(args.repo)]
+        missing = set(args.repo) - {r["name"] for r in repos}
+        if missing:
+            print(f"not in scope (archived, a fork, private on a user account, or absent): {sorted(missing)}")
+
+    outcomes: list[Outcome] = []
+    if is_org:
+        req = Request(
+            "PUT",
+            f"/orgs/{args.owner}/actions/permissions/workflow",
+            "org: read-only GITHUB_TOKEN, Actions may approve PRs",
+            {"default_workflow_permissions": "read", "can_approve_pull_request_reviews": True},
+        )
+        print(f"{args.owner} (organization)\n  {'' if args.apply else 'would '}{req.method} {req.path}: {req.summary}")
+        if args.apply:
+            try:
+                gh.api(req.method, req.path, req.body)
+                outcomes.append(Outcome(args.owner, req.summary))
+            except GhError as err:
+                print(f"    FAILED: {err}  (needs admin:org: gh auth refresh -h github.com -s admin:org)")
+                outcomes.append(Outcome(args.owner, req.summary, str(err)))
+
+    for repo in repos:
+        print(f"{args.owner}/{repo['name']}{' (private)' if repo['private'] else ''}")
+        try:
+            facts = gather_facts(gh, args.owner, repo, is_org, bot_app_id)
+        except GhError as err:
+            print(f"  FAILED to read repo: {err}")
+            outcomes.append(Outcome(repo["name"], "read repo", str(err)))
+            continue
+        outcomes += run_repo(gh, facts, apply=args.apply, verbose=args.verbose)
+
+    print("\nStill manual: Settings > General > Pull Requests > 'Collaborators only', on each repo.")
+    failed = [o for o in outcomes if o.error]
+    if failed:
+        print(f"\n{len(failed)} call(s) failed:")
+        for o in failed:
+            print(f"  {o.repo}: {o.summary}: {o.error}")
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

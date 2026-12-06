@@ -12,7 +12,9 @@ repo-template is a Copier template, not a Python library. There is no
 importable API and nothing to `pip install`. You run it against a git
 repository and it writes a `.pre-commit-config.yaml` plus the configuration
 files the declared hooks need, a default-ignore `.gitignore`, and (with
-`github` on) a Renovate config and CI workflows.
+`github` on) a Renovate config and CI workflows. A separate script,
+`scripts/github_settings.py`, applies the matching GitHub rulesets and repo
+settings.
 
 Hooks are declared once and read by two interchangeable runners:
 
@@ -351,6 +353,17 @@ YAML file extensions must be .yaml
 commitizen rejects the message
   conventional_commits is enabled, so messages must match
   `type(scope): subject`, e.g. `fix(hooks): correct shfmt args`.
+
+A workflow fails with "Resource not accessible by integration"
+  scripts/github_settings.py makes GITHUB_TOKEN read-only by default, and
+  the workflow writes with it without a `permissions:` block. Add one that
+  grants only what the workflow writes (`contents: write` to push or
+  release, `pull-requests: write` to comment). Do not loosen the setting.
+
+A PR waits forever on `prek` or `pr-title`
+  The ruleset requires the check and no workflow on the PR's branch
+  reports it. Update a branch that predates the workflow from the default
+  branch; restore a deleted workflow with `copier update --trust`.
 
 ----------------------------------------------------------------------
 Template repository layout

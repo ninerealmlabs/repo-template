@@ -5,7 +5,7 @@ description: >
   Covers generating a config with `copier copy`, answering the survey, updating with `copier update`,
   resolving `.rej` conflicts, the tool configs the template emits (ruff, biome, prettier, mdformat,
   rumdl, yamllint, typos, shellcheck, hadolint, editorconfig, commitizen), the default-ignore
-  `.gitignore`, and the GitHub setup (Renovate config, workflows).
+  `.gitignore`, and the GitHub setup (Renovate config, workflows, rulesets).
   Use when adding, updating, or debugging pre-commit hooks or GitHub repo setup in a repo that is
   (or should be) managed by this template.
 license: CC0-1.0
@@ -23,6 +23,7 @@ metadata:
 # Repo Template
 
 A Copier template that sets up a repository's standards: a `.pre-commit-config.yaml` plus matching tool configuration files, a default-ignore `.gitignore`, and GitHub setup (Renovate config and CI workflows).
+`scripts/github_settings.py` in the template repo applies the matching GitHub rulesets and repo settings.
 Hooks are declared once and read by both [prek](https://github.com/j178/prek) (the default runner) and [pre-commit](https://pre-commit.com/).
 
 ## Quick start

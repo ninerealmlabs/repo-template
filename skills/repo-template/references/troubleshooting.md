@@ -6,6 +6,7 @@
 - Update conflicts
 - Hook failures
 - Commit rejections
+- GitHub settings
 
 ## Copier errors
 
@@ -123,3 +124,22 @@ If a tool hard-codes `.yml` and cannot be changed, add it to the hook's `exclude
 **Cause**: `conventional_commits` is enabled, so messages must match the Conventional Commits format — `type(scope): subject`.
 
 **Fix**: reword, e.g. `fix(hooks): correct shfmt args`.
+
+## GitHub settings
+
+These follow from the standard that `scripts/github_settings.py` applies.
+Fix the repo; do not loosen the setting.
+
+### `Resource not accessible by integration`
+
+**Cause**: the script makes `GITHUB_TOKEN` read-only by default, and a workflow writes with it (push, tag, release, PR comment) without a `permissions:` block.
+
+**Fix**: add a `permissions:` block to the workflow or job that grants only what it writes, e.g. `contents: write` to push or release, `pull-requests: write` to comment.
+
+### A PR waits forever on `prek` or `pr-title`
+
+**Cause**: the ruleset requires the check, and no workflow on the PR's branch reports it.
+The script keeps a required check once it has added it.
+
+**Fix**: if the branch predates the workflow, update it from the default branch.
+If the workflow was deleted, restore it with `copier update --trust`.

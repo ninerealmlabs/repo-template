@@ -1,6 +1,7 @@
 # Repo Template
 
 Sets up a repo to the ninerealmlabs standard: git hooks with their tool configurations, a default-ignore `.gitignore`, and GitHub setup (a Renovate config and CI workflows).
+A script applies the matching GitHub rulesets and repo settings.
 
 Hooks are declared in a `.pre-commit-config.yaml`, which is read by both [prek](https://github.com/j178/prek) (the default runner) and [pre-commit](https://pre-commit.com/) itself.
 
@@ -129,6 +130,52 @@ Copier updates them like any other rendered file, and every action in them is pi
 It needs the organization setting "Allow GitHub Actions to create and approve pull requests", and it skips personal repos.
 A repo that already has a workflow with one of these names gets a conflict on `copier update`; keep one version.
 
+### GitHub rulesets and repo settings
+
+Copier writes files only, so GitHub settings come from a separate script, `scripts/github_settings.py`.
+It applies one policy to every active repo of a GitHub user or organization: not archived, not a fork, and, for a user account, public.
+
+| Setting                 | User account                                                            | Organization                           |
+| ----------------------- | ----------------------------------------------------------------------- | -------------------------------------- |
+| Default branch          | PR, signed commits, no force-push/deletion                              | Same                                   |
+| Approvals               | None                                                                    | One, and resolved conversations        |
+| Admin bypass            | Always, including a direct push                                         | Only by merging a PR                   |
+| Merge method            | Squash only                                                             | Same                                   |
+| Tags                    | Only an admin or the bot app                                            | Same                                   |
+| Actions may approve PRs | No                                                                      | Yes (`renovate-approve.yaml` needs it) |
+| Required status checks  | `prek` and `pr-title`, when their workflow exists on the default branch | Same                                   |
+
+The script also sets the `GITHUB_TOKEN` default to read-only, turns on auto-merge and branch deletion after merge, and turns on Dependabot alerts.
+Public repos also get secret scanning, push protection, and private vulnerability reporting.
+Rerunning it updates its two rulesets (`standard: default branch` and `standard: tags`) in place and keeps any status check already required.
+It reports other rulesets and classic branch protection but does not change them.
+
+It needs `gh` logged in as an admin of the repos.
+Organization settings also need the `admin:org` scope (`gh auth refresh -h github.com -s admin:org`).
+Without `--apply`, it only reads and prints what it would change:
+
+```sh
+# Preview, then apply, for one repo
+scripts/github_settings.py ninerealmlabs --repo my-repo --bot-app my-bot-app
+scripts/github_settings.py ninerealmlabs --repo my-repo --bot-app my-bot-app --apply
+```
+
+`--bot-app` names the GitHub App slug that may create tags.
+Without it, only admins can create tags, and a release workflow that tags as the app fails.
+One setting stays manual: Settings > General > Pull Requests > "Collaborators only".
+
+#### Common problems after running the script
+
+These follow from the standard, so fix the repo rather than loosening the setting.
+
+- **A workflow fails with "Resource not accessible by integration".**
+  The script makes `GITHUB_TOKEN` read-only by default, and the workflow writes with it (pushes, tags, creates a release, comments on a PR) without a `permissions:` block.
+  Add a `permissions:` block to that workflow or job that grants only what it writes, for example `contents: write` to push or release, `pull-requests: write` to comment.
+- **A PR waits forever on `prek` or `pr-title` ("Expected — Waiting for status to be reported").**
+  The ruleset requires the check, and no workflow on the PR's branch reports it.
+  If the branch predates the workflow, update it from the default branch.
+  If the workflow was deleted, restore it with `copier update --trust`; the script keeps a required check once it has added it.
+
 ### Markdown render check (optional)
 
 Answer `markdown_render_check` yes and the template also writes `check_markdown_render.py` into the directory you choose (`scripts` by default).
@@ -243,3 +290,13 @@ great-docs skill install https://ninerealmlabs.github.io/repo-template/
    ```
 
    `--trust` is required: `copier.yaml` loads `extensions/detect.py`, which inspects the target repo to detect the `hook_runner` and `web_format_tool` values.
+
+4. Test the GitHub settings script
+
+   The tests use a fake `gh` and never call GitHub.
+
+   ```sh
+   uv run --no-project --with pytest pytest tests/test_github_settings.py
+   # or run the file itself; it installs pytest from its inline metadata
+   tests/test_github_settings.py
+   ```
