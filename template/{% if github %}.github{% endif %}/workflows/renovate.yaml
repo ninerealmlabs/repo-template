@@ -10,7 +10,9 @@ on: # yamllint disable-line rule:truthy
       - .github/renovate.json5
       - .github/renovate/**.json5
   schedule:
-    - cron: "0 * * * *"
+    # Every 6 hours. The 06:00 UTC run falls inside the shared preset's "before 5am" New York window, which is
+    # when Renovate opens new PRs; the other runs merge, rebase, and handle Dependency Dashboard requests.
+    - cron: "0 */6 * * *"
   workflow_dispatch:
     inputs:
       dryRun:
@@ -46,6 +48,17 @@ jobs:
     permissions:
       packages: read # GHCR lookups for container datasources
     steps:
+      # Fails every run, on purpose, until the app is set up, with a message that says what to set.
+      - name: Check Renovate app settings
+        env:
+          CLIENT_ID: "${{ vars.BOT_APP_CLIENT_ID }}"
+          HAS_PRIVATE_KEY: "${{ secrets.BOT_APP_PRIVATE_KEY != '' }}"
+        run: |
+          if [[ -z "${CLIENT_ID}" || "${HAS_PRIVATE_KEY}" != "true" ]]; then
+            echo "::error title=Renovate app not set up::Set the variable BOT_APP_CLIENT_ID and the secret BOT_APP_PRIVATE_KEY for the GitHub App that runs Renovate. See 'GitHub repo setup' at https://ninerealmlabs.github.io/repo-template/"
+            exit 1
+          fi
+
       - name: Generate Token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         id: app-token

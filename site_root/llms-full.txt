@@ -130,8 +130,9 @@ What each answer produces:
   run, so preset changes reach the project without a copier update.
   Also .github/workflows/, updated by copier like any rendered file, with
   every action pinned to a commit SHA:
-  renovate.yaml runs Renovate hourly as your own GitHub App and needs the
-  variable BOT_APP_CLIENT_ID and the secret BOT_APP_PRIVATE_KEY.
+  renovate.yaml runs Renovate every 6 hours as your own GitHub App and
+  needs the variable BOT_APP_CLIENT_ID and the secret BOT_APP_PRIVATE_KEY;
+  until both are set, every run fails with "Renovate app not set up".
   prek.yaml runs the hooks on the files a PR or a push to main changed;
   its status check is `prek`.
   pr-title.yaml (only with conventional_commits) fails a PR whose title is

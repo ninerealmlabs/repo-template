@@ -119,12 +119,13 @@ Copier updates them like any other rendered file, and every action in them is pi
 
 | Workflow                | What it does                                                                                     | Status check |
 | ----------------------- | ------------------------------------------------------------------------------------------------ | ------------ |
-| `renovate.yaml`         | Runs Renovate every hour as your own GitHub App                                                  | —            |
+| `renovate.yaml`         | Runs Renovate every 6 hours as your own GitHub App                                               | —            |
 | `prek.yaml`             | Runs the hooks on the files a PR or a push to `main` changed                                     | `prek`       |
 | `pr-title.yaml`         | Fails a PR whose title is not a Conventional Commit; written only with `conventional_commits` on | `pr-title`   |
 | `renovate-approve.yaml` | Approves a Renovate PR once Renovate turns on auto-merge, in organization repos only             | —            |
 
 `renovate.yaml` needs the GitHub App that runs Renovate installed on the repo, its client ID in the variable `BOT_APP_CLIENT_ID`, and its private key in the secret `BOT_APP_PRIVATE_KEY`.
+Until both are set, every run fails with the error "Renovate app not set up", which names what to set.
 `pr-title.yaml` exists because a squash merge uses the PR title as the commit subject, and the `commit-msg` hook never sees that title.
 `renovate-approve.yaml` lets Renovate auto-merge where a ruleset requires one approval.
 It needs the organization setting "Allow GitHub Actions to create and approve pull requests", and it skips personal repos.
