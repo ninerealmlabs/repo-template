@@ -22,7 +22,8 @@ _message_after_copy: &postmessage |
   {%- endif %}
 _message_after_update: *postmessage
 _templates_suffix: .jinja
-# Setting `_exclude` replaces copier's defaults, so the first eight entries restate them.
+# With `_subdirectory` set, copier excludes nothing by default. The first eight entries are copier's defaults for
+# a template at the repo root; they keep editor backups, Python caches, and VCS and OS files out of rendered output.
 # A workflow cannot carry its condition in its filename the way other optional files do: zizmor audits only
 # files that end in `.yml` or `.yaml`. Patterns here match destination paths.
 _exclude:
