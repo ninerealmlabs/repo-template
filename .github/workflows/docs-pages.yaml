@@ -1,15 +1,13 @@
 ---
 name: Publish docs via GitHub Pages
 
+# Publishes on each published Release, not on pushes to main, so the site describes the latest
+# release, which is what `copier copy` and `copier update` render. A PR only builds the site.
 on: # yamllint disable-line rule:truthy
-  push:
-    branches:
-      - main
   pull_request:
-  # The changelog is fetched from the Releases API at build time, so a new release
-  # has to republish the site to appear.
   release:
     types: [published]
+  # Publishes the chosen ref. Pick a release tag, not main, to keep the site on the latest release.
   workflow_dispatch:
 
 # OIDC deployment; requires Settings -> Pages -> Source: "GitHub Actions".
@@ -30,6 +28,16 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0 # the tags, for the version step below
+
+      # The docs give the settings script's address at a release as `<version>`. A published release
+      # fills in its own tag; a PR build or a manual run fills in the newest tag.
+      - name: Fill in the release version
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          version="${RELEASE_TAG:-$(git tag --sort=-v:refname | head -n 1)}"
+          grep -rlF '<version>' README.md user_guide site_root | xargs -r sed -i "s|<version>|${version}|g"
 
       # renovate: datasource=github-tags depName=astral-sh/setup-uv
       - name: Install uv
@@ -37,9 +45,9 @@ jobs:
         # publishing trigger, but zizmor cannot evaluate the expression statically.
         uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
-          # A release-triggered build publishes without a reviewed push behind it, so it
-          # must not restore a cache that any pull request run could have written.
-          enable-cache: ${{ github.event_name != 'release' }}
+          # Only a PR build uses the cache. A publishing build must not restore a cache that a
+          # pull request run could have written.
+          enable-cache: ${{ github.event_name == 'pull_request' }}
 
       # Quarto and its pandoc come from `quarto-cli` in uv.lock; no separate install step.
       - name: Install dependencies
@@ -62,8 +70,7 @@ jobs:
   deploy:
     name: Deploy docs
     needs: build
-    # A `release` event runs against `refs/tags/<tag>`, not `refs/heads/main`.
-    if: github.event_name == 'release' || (github.event_name != 'pull_request' && github.ref == 'refs/heads/main')
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:
       pages: write # `deploy-pages` publishes
