@@ -1,0 +1,43 @@
+---
+title: Renovate app
+---
+
+The Renovate workflow that the template writes, `.github/workflows/renovate.yaml`, signs in to GitHub as a GitHub App that you own.
+Setting up that app is a prerequisite for repo-template, and GitHub's own guides cover how to do it.
+The app needs the permissions and the installation described below, and each repo needs two Actions variables and one secret.
+
+## App settings
+
+[Register the app](https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/registering-a-github-app) under the organization that owns your repos, or under your personal account for personal repos.
+It needs no webhook, and these repository permissions ([choosing permissions](https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/choosing-permissions-for-a-github-app)):
+
+| Permission        | Access         |
+| ----------------- | -------------- |
+| Contents          | Read and write |
+| Issues            | Read and write |
+| Pull requests     | Read and write |
+| Workflows         | Read and write |
+| Commit statuses   | Read and write |
+| Dependabot alerts | Read-only      |
+
+`renovate.yaml` asks for exactly these permissions when it signs in, so the app must have at least these.
+
+[Install the app](https://docs.github.com/en/apps/using-github-apps/installing-your-own-github-app) on every repo that uses the template.
+If you install it on selected repos only, add each new repo to the list ([modifying installed apps](https://docs.github.com/en/apps/using-github-apps/reviewing-and-modifying-installed-github-apps)).
+
+## Variables and secret
+
+Set these in the repo's or the organization's Actions settings ([variables](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-variables), [secrets](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets)).
+Organization-level values apply to every repo in the organization.
+
+| Name                  | Kind     | Value                                                                                                                                                                     | Needed for              |
+| --------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
+| `BOT_APP_CLIENT_ID`   | variable | The Client ID from the app's settings page. It is not the App ID.                                                                                                        | every repo              |
+| `BOT_APP_PRIVATE_KEY` | secret   | The whole `.pem` file of a [private key](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/managing-private-keys-for-github-apps) for the app | every repo              |
+| `BOT_APP_SLUG`        | variable | The app's slug: the last part of `https://github.com/apps/<slug>`                                                                                                        | organization repos only |
+
+The slug is also the author name on the app's pull requests: an app with the slug `my-renovate-bot` opens them as `my-renovate-bot[bot]`.
+`scripts/github_settings.py` takes the same slug in its `--bot-app` option.
+
+If `BOT_APP_CLIENT_ID` or `BOT_APP_PRIVATE_KEY` is missing, the Renovate workflow fails with "Renovate app not set up".
+If the app is not installed on the repo, the workflow fails at its token step with `Not Found`.

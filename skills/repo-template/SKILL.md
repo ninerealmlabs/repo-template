@@ -30,7 +30,7 @@ Hooks are declared once and read by both [prek](https://github.com/j178/prek) (t
 
 ```bash
 # One-time tool install
-uv tool install copier --with copier-templates-extensions --with jinja2-time
+uv tool install copier --with copier-templates-extensions
 uv tool install prek
 
 # Generate into an existing repo (run from the repo root)
@@ -56,17 +56,19 @@ skills/repo-template/
 
 ## When to use what
 
-| Need                                     | Use                                                         |
-| ---------------------------------------- | ----------------------------------------------------------- |
-| Add hooks to a repo for the first time   | `copier copy --trust gh:ninerealmlabs/repo-template .`      |
-| Pull in newer template revisions         | `copier update --trust --answers-file .copier-answers.yaml` |
-| Re-render with the same answers          | `copier recopy --trust --answers-file .copier-answers.yaml` |
-| Change an answer (e.g. disable `docker`) | `copier update --trust` and re-answer at the prompt         |
-| Move a Prettier project to Biome         | `copier update --trust --data web_format_tool=biome`        |
-| Run every hook now                       | `prek run --all-files`                                      |
-| Run one hook                             | `prek run --all-files <hook-id>`                            |
-| Install the git hooks                    | `prek install`                                              |
-| Skip a hook for one commit               | `SKIP=<hook-id> git commit ...`                             |
+| Need                                     | Use                                                                                           |
+| ---------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Add hooks to a repo for the first time   | `copier copy --trust gh:ninerealmlabs/repo-template .`                                        |
+| Pull in newer template revisions         | `copier update --trust --answers-file .copier-answers.yaml`                                   |
+| Re-render with the same answers          | `copier recopy --trust --answers-file .copier-answers.yaml`                                   |
+| Change an answer (e.g. disable `docker`) | `copier update --trust --answers-file .copier-answers.yaml`, then re-answer at the prompt     |
+| Move a Prettier project to Biome         | `copier update --trust --answers-file .copier-answers.yaml --data web_format_tool=biome`      |
+| Preview the GitHub settings              | `scripts/github_settings.py OWNER --repo REPO --bot-app SLUG` (from a clone of repo-template) |
+| Apply the GitHub settings                | the same command with `--apply`                                                               |
+| Run every hook now                       | `prek run --all-files`                                                                        |
+| Run one hook                             | `prek run --all-files <hook-id>`                                                              |
+| Install the git hooks                    | `prek install`                                                                                |
+| Skip a hook for one commit               | `SKIP=<hook-id> git commit ...`                                                               |
 
 ## Core concepts
 
@@ -104,11 +106,12 @@ Full list in [references/generated-files.md](references/generated-files.md).
 
 ### Externally-installed tools
 
-The hook runner manages its own environments for most hooks, but one tool must already be on `PATH`:
+The hook runner manages its own environments for most hooks, but two tools must already be on `PATH`:
 
-| Tool       | Required when               | Install                   |
-| ---------- | --------------------------- | ------------------------- |
-| `prettier` | `web_format_tool: prettier` | `npm install -g prettier` |
+| Tool       | Required when                 | Install                                       |
+| ---------- | ----------------------------- | --------------------------------------------- |
+| `prettier` | `web_format_tool: prettier`   | `npm install -g prettier`                     |
+| `pandoc`   | `markdown_render_check: true` | `brew install pandoc` or `apt install pandoc` |
 
 Without them the corresponding hooks fail with "command not found", not with a config error.
 
@@ -119,11 +122,14 @@ Without them the corresponding hooks fail with "command not found", not with a c
 1. Commit or stash everything — Copier refuses to run against a dirty working tree.
 2. Run `copier copy --trust "gh:ninerealmlabs/repo-template" "$(git rev-parse --show-toplevel)"`.
 3. Answer the survey (see [references/survey-questions.md](references/survey-questions.md)).
-4. Review the generated files and the auto-created commit.
+4. Review the generated files; Copier does not commit them.
 5. Run `prek run --all-files`.
    Expect a large diff on first run: the formatters rewrite the whole repo.
 6. Commit the formatting churn separately from the config so review stays readable.
 7. Run `prek install`.
+8. With `github: true`, finish the GitHub setup in order (guide: <https://ninerealmlabs.github.io/repo-template/user-guide/set-up-a-repo.html>): install the Renovate GitHub App on the repo; set `BOT_APP_CLIENT_ID`, the secret `BOT_APP_PRIVATE_KEY`, and in an organization `BOT_APP_SLUG`; push; then run `scripts/github_settings.py`.
+   The script must run after the push, because it requires the `prek` and `pr-title` checks only when their workflows are on the default branch.
+   After it applies, the default branch takes changes only through pull requests and needs signed commits.
 
 ### Updating to a newer template revision
 
@@ -136,7 +142,7 @@ Without them the corresponding hooks fail with "command not found", not with a c
 
 ### Changing an answer
 
-Re-run `copier update --trust` and give a different answer at the prompt.
+Re-run `copier update --trust --answers-file .copier-answers.yaml` and give a different answer at the prompt.
 Files gated on the old answer are deleted and files gated on the new one are created.
 Local edits to a file that gets deleted are lost, so move anything worth keeping out of the way first.
 

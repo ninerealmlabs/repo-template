@@ -1,0 +1,107 @@
+---
+title: Renovate and workflows
+---
+
+Dependencies go out of date quietly: a hook version, a GitHub Action, or a container image falls behind, and the fixes in newer releases never reach the repo.
+[Renovate](https://docs.renovatebot.com/) finds each update and opens a pull request for it.
+The GitHub workflows check every pull request, Renovate's included, and the safe updates merge after their checks pass.
+
+With the `github` answer on, which is the default, the template writes a Renovate config and four GitHub workflows.
+Renovate needs a [Renovate app](github-app.qmd) to run.
+
+## What you will see
+
+On its first run, Renovate opens an issue named "Renovate Dashboard 🤖".
+The issue lists every update that Renovate found, including the ones it has not opened a pull request for yet.
+Tick the box next to an update, and Renovate opens its pull request on the next run.
+Renovate's [Dependency Dashboard docs](https://docs.renovatebot.com/key-concepts/dashboard/) explain the issue.
+
+Renovate then opens one pull request per update, with a title such as `fix(deps): update dependency astral-sh/ruff-pre-commit ( v0.17.5 → v0.17.6 )`.
+It runs every 6 hours, but opens new pull requests only before 5am New York time, so a new repo can wait up to a day for its first ones.
+For most updates, it also waits until the release is at least 3 days old.
+To run Renovate now, start the "Renovate" workflow by hand from the repo's Actions tab.
+
+## Renovate replaces Dependabot's pull requests
+
+Renovate reads GitHub's Dependabot alerts and opens a pull request that fixes each vulnerable dependency.
+[`scripts/github_settings.py`](protect-main.qmd) keeps the alerts on and turns Dependabot's own security-update pull requests off, so each fix arrives once.
+If your repo has a `.github/dependabot.yml` file, delete it; otherwise Dependabot also opens version-update pull requests alongside Renovate's.
+
+## Some updates merge without a review
+
+Renovate merges these updates by itself after their checks pass:
+
+- patch releases of the hooks that the template installs
+- minor and patch releases of GitHub Actions
+- digest updates of GitHub Actions and of the container images `ghcr.io/ahgraber/**` and `ghcr.io/ninerealmlabs/**`
+
+A digest is the commit SHA or image hash that a version is pinned to.
+A digest update moves the pin to a newer build of the same version.
+
+Every other update waits for you to review and merge it.
+In an organization repo, the `renovate-approve.yaml` workflow gives the auto-merged updates the one approval that the rules require.
+
+### Review every update by hand
+
+To turn off auto-merge in one repo, add this rule to the repo's `.github/renovate.json5`:
+
+```json5
+packageRules: [{ matchPackageNames: ["*"], automerge: false }],
+```
+
+A repo's own rules apply after the shared preset's rules, so this rule takes effect.
+With auto-merge off, `renovate-approve.yaml` never runs, because it starts only when Renovate turns on auto-merge for a pull request.
+
+## The Renovate config extends a shared preset
+
+The template writes `.github/renovate.json5`, which extends a preset in the repo-template repo:
+
+```json5
+extends: ["github>ninerealmlabs/repo-template//.github/renovate/default.json5"]
+```
+
+Renovate reads the preset from repo-template's default branch on every run, so a change to the preset reaches every repo that extends it without a `copier update`.
+
+Copier writes `.github/renovate.json5` only when the file is absent, so your own settings in it are kept.
+Renovate reads `.github/renovate.json5` before `.renovaterc*`.
+If your repo has a `.renovaterc*` file, move its settings into `.github/renovate.json5` and delete it.
+A repo with `renovate.json` or `renovate.json5` at the root keeps using that file, and Renovate ignores the rendered one.
+
+## The workflows
+
+Copier updates the workflows like any other rendered file, and every action in them is pinned to a commit SHA.
+
+| Workflow                | What it does                                                                                                | Status check |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------- | ------------ |
+| `renovate.yaml`         | Runs Renovate every 6 hours as your Renovate app                                                            | —            |
+| `prek.yaml`             | Runs the hooks on the files that a pull request or a push to `main` changed                                 | `prek`       |
+| `pr-title.yaml`         | Fails a pull request whose title is not a Conventional Commit; written only with `conventional_commits` on | `pr-title`   |
+| `renovate-approve.yaml` | Approves a Renovate pull request after Renovate turns on auto-merge, in organization repos only            | —            |
+
+A status check is the pass or fail result that a workflow reports on a pull request.
+[Protect main with GitHub settings](protect-main.qmd) makes `prek` and `pr-title` required, so a pull request cannot merge until they pass.
+
+If your repo already has a workflow with one of these names, `copier update` reports a conflict, and you keep one version.
+
+### `renovate.yaml`
+
+The workflow signs in as your Renovate app, using the variable `BOT_APP_CLIENT_ID` and the secret `BOT_APP_PRIVATE_KEY`.
+If either is missing, every run fails with "Renovate app not set up" and names what to set.
+
+### `pr-title.yaml`
+
+A squash merge uses the pull request title as the commit message.
+The `commit-msg` hook never sees that title, so this workflow checks it.
+
+### `renovate-approve.yaml`
+
+In an organization repo, the rules require one approval, which would stop Renovate's auto-merge.
+This workflow gives that approval.
+It needs the variable `BOT_APP_SLUG`, set to the Renovate app's slug, and it needs GitHub Actions to be allowed to approve pull requests, which `scripts/github_settings.py` turns on.
+Without the variable, it approves nothing, and Renovate pull requests wait for a person to approve them.
+
+The workflow approves a pull request only when the Renovate app opened it and also caused the event, by pushing the commit or by turning on auto-merge.
+It never approves a commit that someone else pushes to a Renovate branch.
+
+The workflow checks the repo's owner each time it runs, and skips itself in a personal repo.
+Because of that check, the template writes it into every repo, and a repo that moves into an organization starts using it without a new render.

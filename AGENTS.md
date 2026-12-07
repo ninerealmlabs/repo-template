@@ -38,7 +38,8 @@ You do **not** directly test rendered templates—human users handle local valid
 │   ├── {% if web_format and web_format_tool == "prettier" %}.prettierrc.yaml{% endif %}.jinja
 │   ├── {% if [COPIER_VAR] %}<file>{% endif %}.jinja
 │   └── {% if python %}tests{% endif %}/
-├── great-docs.yml               # Documentation site configuration
+├── great-docs.yml               # Documentation site configuration, including the guide's sidebar order
+├── user_guide/                  # Guide pages (.qmd) published on the site
 ├── assets/                      # Site assets (brand palette override)
 ├── site_root/                   # Copied verbatim to the root of the built site
 │   ├── llms.txt                 # Hand-written; Great Docs only generates these from a Python API
@@ -50,10 +51,13 @@ You do **not** directly test rendered templates—human users handle local valid
 │   ├── SKILL.md
 │   └── references/
 ├── pyproject.toml               # Site metadata and the docs toolchain
+├── justfile                     # Task recipes; `just` lists them
+├── CONTRIBUTING.md              # How to change, try, and release the template
 └── AGENTS.md                    # This file (root-level agent instructions)
 ```
 
-The site has no hand-written page files: the homepage is rendered from `README.md`, the license page from `LICENSE`, and the changelog from published GitHub Releases.
+The homepage is rendered from `README.md`, the license page from `LICENSE`, and the changelog from published GitHub Releases.
+The guide pages live in `user_guide/`; `README.md` stays a short introduction that links to them with full site URLs.
 
 ### Key Concepts
 
@@ -192,14 +196,14 @@ python:
 
 When adding or modifying template features:
 
-1. Update `README.md` — it is the site homepage, so there is no separate overview page to keep in sync
+1. Update the page in `user_guide/` that covers the feature, and `README.md` only if its summary or links change
 2. Update `skills/repo-template/` and `site_root/llms*.txt` so agent-facing context stays accurate
 3. Check that `uv run great-docs build` completes without errors
 4. Ensure examples match actual template output
 
 **Example - adding a new tool:**
 
-- Update `README.md` feature list
+- Update the tables and tool list in `user_guide/questions.qmd`
 - Update `copier.yaml` with new question
 - Create template files with appropriate conditionals
 - Add the answer to the tables in `skills/repo-template/references/` and `site_root/llms*.txt`
@@ -257,7 +261,7 @@ When adding or modifying template features:
 2. **Locate relevant files:**
    - Template file in `template/`
    - Survey question in `copier.yaml` (if adding new option)
-   - `README.md` (the site homepage), plus `skills/` and `site_root/` for agent-facing context
+   - The page in `user_guide/` that covers it, plus `skills/` and `site_root/` for agent-facing context
 3. **Make coordinated changes:**
    - Edit Jinja2 template
    - Update copier config if needed
@@ -276,7 +280,7 @@ When adding or modifying template features:
 1. Add boolean question to `copier.yaml`
 2. Create template file: `{% if newtool %}.newtoolrc{% endif %}.jinja`
 3. Update conditional pre-commit config section
-4. Update `README.md` feature list
+4. Update the tables and tool list in `user_guide/questions.qmd`
 5. Document tool configuration if complex
 
 **Updating tool version:**

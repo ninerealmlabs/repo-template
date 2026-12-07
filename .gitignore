@@ -21,6 +21,8 @@
 !/template/**
 !/tests/
 !/tests/**
+!/user_guide/
+!/user_guide/**
 
 # Tracked agent settings (shared, not personal)
 !/.claude/
@@ -45,10 +47,12 @@
 !/.typos.toml
 !/.yamllint.yaml
 !/AGENTS.md
+!/CONTRIBUTING.md
 !/LICENSE
 !/README.md
 !/copier.yaml
 !/great-docs.yml
+!/justfile
 !/pyproject.toml
 !/uv.lock
 

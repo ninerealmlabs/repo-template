@@ -1,0 +1,75 @@
+---
+title: Update a repo from the template
+---
+
+When repo-template publishes a new release, `copier update` brings its changes into your repo and keeps the edits you made to the rendered files.
+Copier uses the latest release, not unreleased work on repo-template's `main`.
+
+## When to update
+
+Some changes reach your repo without an update.
+Renovate reads the shared Renovate preset from repo-template on every run, and it opens pull requests for new hook and action versions itself.
+
+Everything else needs `copier update`: new tools and questions, changed tool settings, and changed workflows.
+Read the [changelog](../changelog.html), and update when a release changes something you want.
+Small, regular updates conflict less than one large update after many releases.
+
+## Update
+
+1.  Go to your repo's root directory, and create a branch for the update:
+
+    ```sh
+    git switch -c chore/repo-template-update
+    ```
+
+2.  Commit or stash your other changes.
+    Copier refuses to run when the working tree has uncommitted changes.
+
+3.  Run Copier:
+
+    ```sh
+    copier update --trust --answers-file .copier-answers.yaml
+    ```
+
+    Copier asks the survey questions again, with your last answers as the defaults.
+    Press Enter to keep an answer, or give a new one.
+    A question that the new release added appears with its default.
+    [Survey questions](questions.qmd) explains each one.
+
+    `--answers-file` is needed on every update.
+    Without it, Copier looks for its default file name, `.copier-answers.yml`, and stops when that file does not exist.
+
+4.  Resolve the conflicts.
+    Where a template change and your own edit change the same lines, Copier puts both versions in the file:
+
+    ```text
+    <<<<<<< before updating
+    your version of the lines
+    =======
+    the new release's version of the lines
+    >>>>>>> after updating
+    ```
+
+    Find them with `git diff`, keep the right lines, and delete the markers.
+
+5.  Run the hooks, then commit:
+
+    ```sh
+    prek run --all-files
+    ```
+
+    Expect the formatters to change files again if the release changed their settings.
+
+6.  Push the branch and open a pull request.
+
+## How Copier merges
+
+Copier renders the release your repo was last updated to, and compares it with your files to find your own edits.
+Then it renders the new release and applies your edits on top.
+Copier's docs explain this in [Updating a project](https://copier.readthedocs.io/en/stable/updating/).
+
+## Do not edit `.copier-answers.yaml`
+
+The file records which release your repo is on and every answer you gave.
+Copier uses it to find your edits, so a hand edit can make the next update report changes that you did not make.
+To change an answer, give the new answer during `copier update`.
