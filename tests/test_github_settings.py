@@ -115,6 +115,11 @@ def test_private_repo_settings_skip_paid_secret_scanning() -> None:
     assert gs.repo_settings(private=False)["allow_rebase_merge"] is False
 
 
+def test_repo_settings_restrict_new_prs_to_collaborators() -> None:
+    for private in (False, True):
+        assert gs.repo_settings(private=private)["pull_request_creation_policy"] == "collaborators_only"
+
+
 def test_plan_updates_a_ruleset_with_the_same_name_and_creates_a_missing_one() -> None:
     plan = gs.plan_repo(facts(rulesets={gs.BRANCH_RULESET: (7, {"rules": []})}))
     by_summary = {r.summary.split(";")[0]: r for r in plan}
@@ -129,6 +134,13 @@ def test_plan_only_lets_actions_approve_prs_in_an_org() -> None:
 
     assert approve(facts(owner_is_org=True)) is True
     assert approve(facts(owner_is_org=False)) is False
+
+
+def test_plan_keeps_dependabot_alerts_and_turns_off_its_security_update_prs() -> None:
+    for f in (facts(), facts(private=True), facts(owner_is_org=True)):
+        calls = {(r.method, r.path) for r in gs.plan_repo(f)}
+        assert ("PUT", "/repos/o/r/vulnerability-alerts") in calls
+        assert ("DELETE", "/repos/o/r/automated-security-fixes") in calls
 
 
 def test_plan_skips_rulesets_and_reporting_where_github_refuses_them() -> None:
@@ -265,6 +277,19 @@ def test_gh_api_sends_the_body_on_stdin(monkeypatch: pytest.MonkeyPatch) -> None
     assert gs.Gh().api("PUT", "/x", {"a": 1}) is None
     assert seen["args"][-2:] == ["--input", "-"]
     assert json.loads(seen["input"]) == {"a": 1}
+
+
+def test_gh_api_sends_the_pinned_api_version(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: dict[str, Any] = {}
+
+    def fake_run(args: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
+        seen["args"] = args
+        return completed(0, "")
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    gs.Gh().api("DELETE", "/x")
+    assert f"X-GitHub-Api-Version: {gs.API_VERSION}" in seen["args"]
+    assert gs.API_VERSION == "2026-03-10"
 
 
 if __name__ == "__main__":

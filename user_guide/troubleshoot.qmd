@@ -1,0 +1,79 @@
+---
+title: Troubleshoot
+---
+
+Most of these problems come from a setting that the template or `scripts/github_settings.py` applies on purpose.
+Fix the repo, and keep the setting.
+
+## The Renovate workflow fails with "Renovate app not set up"
+
+The repo cannot see the variable `BOT_APP_CLIENT_ID` or the secret `BOT_APP_PRIVATE_KEY`.
+Set both, on the repo or on its organization.
+See [Renovate app](github-app.qmd#variables-and-secret).
+
+## The workflow fails at its token step with `Not Found`
+
+The error names "get a repository installation for the authenticated app".
+It means that the app signed in, but it is not installed on this repo.
+
+- If the app is installed on selected repos only, add this repo to the list.
+  A repo that was deleted and created again under the same name is a new repo, and must be added again.
+- If the app already lists the repo, `BOT_APP_CLIENT_ID` belongs to a different app.
+  Compare it with the Client ID on the app's settings page.
+
+See [Renovate app](github-app.qmd#app-settings).
+
+## A workflow fails with "Resource not accessible by integration"
+
+`scripts/github_settings.py` makes `GITHUB_TOKEN` read-only by default.
+The workflow writes with it (pushes, creates a tag or release, comments on a pull request) but has no `permissions:` block that allows the write.
+
+Add a `permissions:` block to that workflow or job that grants only what it writes.
+For example, `contents: write` to push or to create a release, or `pull-requests: write` to comment.
+
+## Dependabot and Renovate open pull requests for the same update
+
+Dependabot security updates are on, or the repo has a `.github/dependabot.yml` file that turns on Dependabot version updates.
+Run `scripts/github_settings.py`, which turns Dependabot security updates off and keeps the alerts that Renovate reads.
+Delete `.github/dependabot.yml`.
+
+## A pull request waits on `prek` or `pr-title`
+
+GitHub shows "Expected — Waiting for status to be reported".
+The ruleset requires the check, and no workflow on the pull request's branch reports it.
+
+- If the branch is older than the workflow, update the branch from the default branch.
+- If the workflow was deleted, restore it with `copier update --trust --answers-file .copier-answers.yaml`.
+  The script keeps a required check once it has added it.
+
+## Renovate pull requests in an organization repo wait for approval
+
+The ruleset requires one approval, and `renovate-approve.yaml` did not give it.
+Check both:
+
+- The variable `BOT_APP_SLUG` is set, on the repo or the organization, to the Renovate app's slug: the name in its pull requests' author, `<slug>[bot]`.
+- GitHub Actions may approve pull requests.
+  `scripts/github_settings.py` turns this on, but the organization part needs an organization admin.
+  If the script reported that change as failed, ask an organization admin to run it, or to turn on "Allow GitHub Actions to create and approve pull requests" in the organization's Actions settings.
+
+## Renovate opened no pull requests
+
+Renovate opens new pull requests only before 5am New York time, so the first ones can take a day.
+Its "Renovate Dashboard 🤖" issue lists what it found.
+To run it now, start the "Renovate" workflow by hand from the Actions tab.
+
+## A release workflow cannot create its tag
+
+The tag ruleset lets only admins and the app named with `--bot-app` create tags.
+Run `scripts/github_settings.py` again with `--bot-app` and the slug of the app that creates the release.
+
+## A hook fails with "command not found"
+
+Prettier and pandoc are not installed by the hook runner.
+See [Tools you install yourself](questions.qmd#tools-you-install-yourself).
+
+## `git add` skips a new file
+
+The template's `.gitignore` ignores everything that it does not list.
+Add lines for the new file or directory.
+See [The `.gitignore`](questions.qmd#the-.gitignore).

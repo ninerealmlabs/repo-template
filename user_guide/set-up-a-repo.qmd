@@ -1,0 +1,115 @@
+---
+title: Set up a repo
+---
+
+Repo Template gives a repo the same checks and safeguards as every other repo that uses it.
+Formatters, linters, and a secret scanner run on every commit and every pull request.
+GitHub refuses a change to `main` that fails those checks.
+Renovate opens pull requests that keep dependencies current, and the safe ones merge without your help.
+When the template improves, one command brings the improvement into your repo.
+
+You set this up with two tools, in five steps:
+
+- [Copier](https://copier.readthedocs.io/) writes files into the repo: the configuration for git hooks (checks that run on your changes before each commit), tool settings, a `.gitignore`, a Renovate config, and GitHub workflows.
+- The script [`scripts/github_settings.py`](https://github.com/ninerealmlabs/repo-template/blob/main/scripts/github_settings.py), run from the repo-template repo, changes the settings on GitHub that make it enforce the checks.
+
+## Before you start
+
+You need:
+
+- git, and a GitHub repo cloned to your computer.
+  If the repo is new, create it on GitHub first, then clone it.
+- [uv](https://docs.astral.sh/uv/), which installs and runs the tools below.
+- [gh](https://cli.github.com/), the GitHub command-line tool, logged in (`gh auth login`) as an admin of the repo.
+- A GitHub App that runs Renovate, installed on the repo, with the variable `BOT_APP_CLIENT_ID` and the secret `BOT_APP_PRIVATE_KEY` set for the repo.
+  In an organization, also set the variable `BOT_APP_SLUG`.
+  [Renovate app](github-app.qmd) lists what the app needs.
+
+If you skip the Renovate app, Copier and the settings script still work, but the Renovate workflow fails on every run until the app is set up.
+
+## Step 1: Install Copier and a hook runner
+
+```sh
+uv tool install copier --with copier-templates-extensions
+uv tool install prek
+```
+
+[prek](https://github.com/j178/prek) runs the git hooks that the template configures.
+If you already use [pre-commit](https://pre-commit.com/), you can keep it, because it reads the same `.pre-commit-config.yaml`.
+Type `pre-commit` wherever these pages say `prek`.
+
+## Step 2: Render the template
+
+From the root directory of your repo, run:
+
+```sh
+copier copy --trust gh:ninerealmlabs/repo-template .
+```
+
+Copier asks a series of yes/no questions, for example "Lint and format python?".
+Each answer turns one group of tools on or off.
+To accept every default, press Enter at each question.
+[Survey questions](questions.qmd) explains each question.
+
+The `--trust` option lets the template run its own code while it renders.
+The template uses that code to find the tools your repo already uses and keep them, for example Prettier where Biome would be the default.
+Copier refuses to render this template without `--trust`.
+
+When Copier finishes, it lists the files it wrote and prints the next steps.
+
+## Step 3: Check and commit
+
+```sh
+prek run --all-files    # run every check on every file
+prek install            # run the checks on every commit from now on
+```
+
+The first run often changes many files, because the formatters rewrite them to the new standard, and reports `Failed` for each hook that changed something.
+Run it again until every hook reports `Passed` or `Skipped`.
+If a hook reports a problem that it cannot fix, fix it by hand.
+Then commit everything.
+
+## Step 4: Push
+
+```sh
+git push
+```
+
+Push before step 5, because the settings script makes the `prek` and `pr-title` checks required only if their workflows are already on `main`.
+
+The push starts the Renovate workflow, because it adds `.github/renovate.json5`.
+In the repo's Actions tab, the "Renovate" run should pass.
+
+## Step 5: Apply the GitHub settings
+
+Preview the changes, then apply them:
+
+```sh
+# Preview: prints what would change, and changes nothing
+uv run https://raw.githubusercontent.com/ninerealmlabs/repo-template/<version>/scripts/github_settings.py \
+  OWNER --repo REPO --bot-app SLUG
+
+# Apply
+uv run https://raw.githubusercontent.com/ninerealmlabs/repo-template/<version>/scripts/github_settings.py \
+  OWNER --repo REPO --bot-app SLUG --apply
+```
+
+Replace `OWNER` with your account or organization, `REPO` with the repo name, and `SLUG` with the Renovate app's slug.
+The address runs the script from release `<version>`, the latest in the [changelog](../changelog.html).
+In the preview, the line for `standard: default branch` should end with `checks: ['pr-title', 'prek']`.
+If a check is missing, its workflow is not on `main` yet.
+
+[Protect main with GitHub settings](protect-main.qmd) explains each rule that the script creates, and what it changes for you.
+
+## What changes after setup
+
+From now on, changes reach `main` through pull requests, and the `prek` and `pr-title` checks must pass first.
+Pull requests merge by squash, so the pull request title becomes the commit message, and the `pr-title` check makes that title follow [Conventional Commits](https://www.conventionalcommits.org/).
+In a personal repo, you can still push to `main` directly.
+In an organization repo, each pull request also needs one approval, and nobody can push to `main` directly.
+
+Renovate opens new pull requests only before 5am New York time, so the first ones can take a day to appear.
+It also opens a "Renovate Dashboard" issue that lists every update it found.
+[Renovate and workflows](renovate-and-workflows.qmd) lists the updates that merge without a review.
+
+If something fails, see [Troubleshoot](troubleshoot.qmd).

@@ -1,0 +1,123 @@
+---
+title: Protect main with GitHub settings
+---
+
+Copier writes the checks into your repo, but GitHub does not enforce them until you change the repo's settings.
+The script [`scripts/github_settings.py`](https://github.com/ninerealmlabs/repo-template/blob/main/scripts/github_settings.py) in the repo-template repo makes those changes.
+You do not need a clone: uv downloads the script from a release and runs it.
+
+```sh
+# Preview: prints what would change, and changes nothing
+uv run https://raw.githubusercontent.com/ninerealmlabs/repo-template/<version>/scripts/github_settings.py \
+  OWNER --repo REPO --bot-app SLUG
+
+# Apply
+uv run https://raw.githubusercontent.com/ninerealmlabs/repo-template/<version>/scripts/github_settings.py \
+  OWNER --repo REPO --bot-app SLUG --apply
+```
+
+Replace `OWNER` with your account or organization, `REPO` with the repo name, and `SLUG` with the slug of your [Renovate app](github-app.qmd).
+The address runs the script from release `<version>`, the latest in the [changelog](../changelog.html).
+[Run the script](#run-the-script) below covers what to check before and after.
+
+The script creates two [rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets) on the repo, which are GitHub's rules for what may change a branch or a tag:
+
+- `standard: default branch` requires a pull request for every change to `main`, requires the `prek` and `pr-title` checks to pass, requires signed commits, and forbids force-pushes and deletion.
+  In an organization repo, it also requires one approval.
+- `standard: tags` lets only an admin or the Renovate app create, move, or delete a tag.
+
+It also changes these repo settings: squash merges only, auto-merge on, branches deleted after merge, pull requests from collaborators only, and a read-only `GITHUB_TOKEN` for workflows.
+
+It turns Dependabot alerts on and Dependabot security updates off.
+Renovate reads the alerts to open its own pull request for each vulnerable dependency, so Dependabot's pull requests would duplicate Renovate's.
+Dependabot's version updates run only from a `.github/dependabot.yml` file, which the template does not write; if your repo has one, delete it.
+
+Without these settings, the checks only report.
+Anyone can skip the git hooks with `git commit --no-verify`, or by never running `prek install`, and GitHub merges a pull request whose checks failed.
+
+## What changes for you
+
+The rules have one variant for each kind of owner.
+A repo under your personal account usually has one person in it, so the rules there protect `main` without slowing you down.
+A repo under an organization usually has several people, so every change there gets a review.
+
+In both kinds of repo:
+
+- Changes reach `main` through pull requests.
+  The checks `prek` and `pr-title` must pass before a merge.
+- Commits on `main` must be signed.
+  GitHub signs the commit that it creates when it merges a pull request, so merging a pull request needs no setup from you.
+- Pull requests merge by squash.
+  All the commits in a pull request become one commit on `main`, with the pull request title as its message.
+- Only collaborators can open a pull request: in an organization repo, people with write access or more; in a personal repo, people you invited.
+  Apps with write access, such as the Renovate app, count as collaborators, so Renovate still opens its pull requests.
+  Anyone else must ask a collaborator to open one, or open an issue.
+- Nobody can force-push to `main` or delete it.
+- Only an admin, or the Renovate app, can create, move, or delete a tag.
+  You cannot push a tag yourself unless you are an admin of the repo.
+- A workflow can write to the repo only if its own `permissions:` block allows it.
+  If a workflow you wrote starts to fail with "Resource not accessible by integration", add that block; see [Troubleshoot](troubleshoot.qmd).
+
+In a personal repo, you can still push to `main` directly when you need to, because the owner bypasses the rules.
+No approvals are needed.
+
+In an organization repo, everyone goes through pull requests, admins included.
+Each pull request needs one approval and resolved conversations.
+A push after the approval removes it, so a later change gets a fresh review.
+An admin can merge a pull request without the approval, but cannot push to `main` directly.
+Renovate's pull requests get their approval from the `renovate-approve.yaml` workflow, so they can still merge without a person.
+
+## Run the script
+
+Before you run it:
+
+- Push the files that Copier rendered.
+  The script makes a check required only when the check's workflow is already on `main`.
+- Log in with `gh auth login` as an admin of the repo.
+- For an organization repo, also run `gh auth refresh -h github.com -s admin:org`.
+  The script changes one organization setting, which lets workflows approve pull requests.
+  If you are not an organization admin, that one change fails, and the script applies the rest.
+
+Then run the preview command from the top of this page.
+For an organization repo, its output looks like this:
+
+```text
+ninerealmlabs (organization)
+  would PUT /orgs/ninerealmlabs/actions/permissions/workflow: org: read-only GITHUB_TOKEN, Actions may approve PRs
+ninerealmlabs/repo-template
+  would PATCH /repos/ninerealmlabs/repo-template: squash-only merges, auto-merge, branch cleanup, PRs from collaborators only
+  would PUT /repos/ninerealmlabs/repo-template/actions/permissions/workflow: read-only GITHUB_TOKEN, Actions may approve PRs
+  would PUT /repos/ninerealmlabs/repo-template/vulnerability-alerts: Dependabot alerts
+  would DELETE /repos/ninerealmlabs/repo-template/automated-security-fixes: no Dependabot security-update PRs
+  would PUT /repos/ninerealmlabs/repo-template/private-vulnerability-reporting: private vulnerability reporting
+  would POST /repos/ninerealmlabs/repo-template/rulesets: create ruleset 'standard: default branch'; checks: ['pr-title', 'prek']
+  would POST /repos/ninerealmlabs/repo-template/rulesets: create ruleset 'standard: tags'
+```
+
+Check the `checks:` list.
+If `prek` or `pr-title` is missing, its workflow is not on `main` yet; push first.
+Then run the same command with `--apply` at the end.
+
+If you cloned repo-template, `just github-settings OWNER --repo REPO --bot-app SLUG` runs the same script.
+
+## Choose the options
+
+| Option           | Use it when                                                                                                                  |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `--repo REPO`    | Always, unless you mean to change every repo you own. Without it, the script covers every active repo of `OWNER`.            |
+| `--bot-app SLUG` | Always, with the Renovate app's slug. Without it, only admins can create tags, and a release workflow that runs as the app fails. |
+| `--apply`        | After you have read the preview.                                                                                             |
+| `--verbose`      | You want to see the exact settings that each request sends.                                                                  |
+
+## Run it again when something changes
+
+Run the script again after you add a repo, or after you add a workflow whose check you want required.
+It finds its two rulesets by name, `standard: default branch` and `standard: tags`, and updates them.
+A check that it made required stays required, even if you later delete the workflow.
+It reports any other rulesets and classic branch protection on the repo, and leaves them as they are.
+
+## What the script cannot do on a free plan
+
+Rulesets on private repos need a paid GitHub plan.
+On a free plan, GitHub refuses them, the script prints `rulesets skipped`, and `main` stays unprotected.
+Secret scanning on a private repo also needs a paid add-on, so the script turns it on only for public repos.

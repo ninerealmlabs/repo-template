@@ -92,7 +92,7 @@ Detection order:
 Run `copier update --trust --answers-file .copier-answers.yaml` and give a different answer at the prompt.
 
 Copier deletes files gated on the old answer and creates files gated on the new one.
-To move a Prettier project to Biome, run `copier update --trust --data web_format_tool=biome` once; after that, detection finds the Biome hook.
+To move a Prettier project to Biome, run `copier update --trust --answers-file .copier-answers.yaml --data web_format_tool=biome` once; after that, detection finds the Biome hook.
 This removes `.prettierrc.yaml` and `.prettierignore` and adds `.biome.jsonc` (or, with `yaml` on, widens it to web files); any local edits to the removed files are lost, so copy them somewhere safe first.
 Biome then reformats the project's JS/TS/JSON/CSS/HTML files on the next hook run.
 

@@ -12,6 +12,22 @@ site_url: https://ninerealmlabs.github.io/repo-template/
 
 # Rendered from the root README.md.
 homepage: index
+
+# Pages in user_guide/, in sidebar order. The list form needs the directory to be named user_guide/.
+user_guide:
+  - section: "Start here"
+    contents:
+      - set-up-a-repo.qmd
+  - section: "How-to"
+    contents:
+      - protect-main.qmd
+      - update.qmd
+      - troubleshoot.qmd
+  - section: "Reference"
+    contents:
+      - questions.qmd
+      - renovate-and-workflows.qmd
+      - github-app.qmd
 github_style: widget
 dark_mode_toggle: true
 attribution: true

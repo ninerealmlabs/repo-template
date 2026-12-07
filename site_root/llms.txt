@@ -9,8 +9,19 @@ kept current with `copier update`.
 
 ## Docs
 
-- [Overview](https://ninerealmlabs.github.io/repo-template/): quick start, feature list, detection
-  behavior, and the update workflow
+- [Overview](https://ninerealmlabs.github.io/repo-template/): what the template sets up, a quick start,
+  and links to the guide
+- [Set up a repo](https://ninerealmlabs.github.io/repo-template/user-guide/set-up-a-repo.html): the
+  first-time path in order, from render to GitHub settings
+- [Protect main with GitHub settings](https://ninerealmlabs.github.io/repo-template/user-guide/protect-main.html):
+  run `scripts/github_settings.py`, the rulesets and settings it applies, and what they change
+- [Update a repo](https://ninerealmlabs.github.io/repo-template/user-guide/update.html): `copier update`
+- [Troubleshoot](https://ninerealmlabs.github.io/repo-template/user-guide/troubleshoot.html)
+- [Survey questions](https://ninerealmlabs.github.io/repo-template/user-guide/questions.html): questions,
+  files and hooks per answer, detection, `.gitignore`, render check
+- [Renovate and workflows](https://ninerealmlabs.github.io/repo-template/user-guide/renovate-and-workflows.html)
+- [Renovate app](https://ninerealmlabs.github.io/repo-template/user-guide/github-app.html): the
+  prerequisite GitHub App, its permissions, and the variables and secret the workflow reads
 - [License](https://ninerealmlabs.github.io/repo-template/license.html): CC0 1.0 Universal
 - [Changelog](https://github.com/ninerealmlabs/repo-template/releases): published GitHub Releases
 
@@ -30,7 +41,10 @@ kept current with `copier update`.
 - `prek install`: install the git hooks
 - `scripts/github_settings.py OWNER [--repo NAME ...] [--bot-app SLUG] [--apply]`: apply the standard
   GitHub rulesets and repo settings to a user's or organization's repos; prints the plan without `--apply`.
-  Needs `gh` logged in as a repo admin (plus `admin:org` for organizations)
+  Needs `gh` logged in as a repo admin (plus `admin:org` for organizations). The script is not rendered
+  into the repo: run it from a clone, or without one as
+  `uv run https://raw.githubusercontent.com/ninerealmlabs/repo-template/<version>/scripts/github_settings.py`.
+  Run it after the rendered workflows are pushed, so the `prek` and `pr-title` checks become required
 
 `--trust` is required: `copier.yaml` loads `extensions/detect.py` as a Jinja extension.
 
@@ -82,7 +96,7 @@ Each is a boolean defaulting to true, except `markdown_render_check_dir` and `ma
 - `web_format_tool`: from an existing `.pre-commit-config.yaml`, biome/prettier config files, or
   `package.json` dependencies; falls back to `biome`. Not a question and not recorded — recomputed on
   every run. Prettier is kept only for a repo that already uses it; move to Biome with
-  `copier update --trust --data web_format_tool=biome`.
+  `copier update --trust --answers-file .copier-answers.yaml --data web_format_tool=biome`.
 
 ## Optional
 

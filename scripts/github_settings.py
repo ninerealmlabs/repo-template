@@ -8,11 +8,15 @@
 The policy depends on whether the owner is a user or an organization:
 
 - Both: the default branch needs a PR, signed commits, and no force-push or deletion. Squash is the
-  only merge method. Tags can be created, moved, or deleted only by an admin or the bot app.
+  only merge method. Only collaborators (write access or more, apps included) can open a PR. Tags
+  can be created, moved, or deleted only by an admin or the bot app.
 - User: an admin can bypass the branch rules at any time, including a direct push. No approvals.
 - Organization: an admin can bypass the branch rules only by merging a PR. A PR needs one approval
   and resolved conversations, and a push after approval removes the approval. GitHub Actions may
   approve PRs, which the Renovate approval workflow needs.
+
+Dependabot alerts are on, because Renovate reads them to open vulnerability-fix PRs. Dependabot's own
+security-update PRs are off, so the two bots do not open the same fix twice.
 
 A status check is required only when its workflow exists on the default branch (`prek.yaml` gives
 `prek`, `pr-title.yaml` gives `pr-title`). Checks already required by this script's ruleset are kept.
@@ -49,7 +53,9 @@ GITHUB_ACTIONS_APP_ID = 15368
 # The built-in "Repository admin" role.
 ADMIN_ROLE_ID = 5
 
-MUTATING = frozenset({"PATCH", "POST", "PUT"})
+# REST API version sent with every request. Its breaking changes against 2022-11-28 touch none of the
+# fields this script sends or reads: https://docs.github.com/en/rest/about-the-rest-api/breaking-changes
+API_VERSION = "2026-03-10"
 
 
 # --- Policy (pure) ------------------------------------------------------------------------------
@@ -180,6 +186,8 @@ def repo_settings(private: bool) -> dict[str, Any]:
         "allow_auto_merge": True,
         "delete_branch_on_merge": True,
         "allow_update_branch": True,
+        # Only people with write access, and apps such as the Renovate app, can open PRs.
+        "pull_request_creation_policy": "collaborators_only",
     }
     # Secret scanning is free only on public repos; a private repo needs a paid add-on.
     if not private:
@@ -204,14 +212,22 @@ def plan_repo(facts: RepoFacts) -> list[Request]:
     current = facts.rulesets.get(BRANCH_RULESET, (0, None))[1]
     checks = required_checks(facts.workflows, existing_checks(current))
     plan = [
-        Request("PATCH", repo, "squash-only merges, auto-merge, branch cleanup", repo_settings(facts.private)),
+        Request(
+            "PATCH",
+            repo,
+            "squash-only merges, auto-merge, branch cleanup, PRs from collaborators only",
+            repo_settings(facts.private),
+        ),
         Request(
             "PUT",
             f"{repo}/actions/permissions/workflow",
             "read-only GITHUB_TOKEN" + (", Actions may approve PRs" if facts.owner_is_org else ""),
             {"default_workflow_permissions": "read", "can_approve_pull_request_reviews": facts.owner_is_org},
         ),
+        # Renovate reads Dependabot alerts to open its own vulnerability-fix PRs, so the alerts stay on
+        # and Dependabot's own security-update PRs, which would duplicate Renovate's, are turned off.
         Request("PUT", f"{repo}/vulnerability-alerts", "Dependabot alerts"),
+        Request("DELETE", f"{repo}/automated-security-fixes", "no Dependabot security-update PRs"),
     ]
     if not facts.private:
         plan.append(Request("PUT", f"{repo}/private-vulnerability-reporting", "private vulnerability reporting"))
@@ -261,7 +277,7 @@ class Gh:
     def api(self, method: str, path: str, body: Mapping[str, Any] | None = None, *, paginate: bool = False) -> Any:
         """Call the API and return the parsed JSON body (None when empty). Raise GhError on failure."""
         self.calls.append((method, path))
-        args = ["gh", "api", "--method", method, "-H", "X-GitHub-Api-Version: 2022-11-28", path]
+        args = ["gh", "api", "--method", method, "-H", f"X-GitHub-Api-Version: {API_VERSION}", path]
         if paginate:
             args += ["--paginate", "--slurp"]
         if body is not None:
@@ -403,7 +419,6 @@ def main(argv: list[str] | None = None, gh: Gh | None = None) -> int:
             continue
         outcomes += run_repo(gh, facts, apply=args.apply, verbose=args.verbose)
 
-    print("\nStill manual: Settings > General > Pull Requests > 'Collaborators only', on each repo.")
     failed = [o for o in outcomes if o.error]
     if failed:
         print(f"\n{len(failed)} call(s) failed:")

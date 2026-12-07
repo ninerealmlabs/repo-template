@@ -32,16 +32,21 @@ Installation and prerequisites
 
 Install copier and a hook runner with uv (https://docs.astral.sh/uv/):
 
-  uv tool install copier --with copier-templates-extensions --with jinja2-time
+  uv tool install copier --with copier-templates-extensions
   uv tool install prek
   # ...or, if you prefer pre-commit
   # uv tool install pre-commit
 
-Three hooks shell out to tools the runner does not install. Install them
-separately if you enable the corresponding question:
+The GitHub setup also needs `gh` (https://cli.github.com/), logged in as an
+admin of the repo.
+
+Two tools are not installed by the hook runner. Install them yourself if
+the matching answer applies:
 
 - prettier: required when `web_format_tool: prettier`.
   Install with `npm install -g prettier`.
+- pandoc: required when `markdown_render_check: true`.
+  Install with `brew install pandoc` or `apt install pandoc`.
 
 If they are missing from PATH the hooks fail with "command not found".
 
@@ -53,9 +58,8 @@ Generating a configuration
 
   copier copy --trust "gh:ninerealmlabs/repo-template" "$(git rev-parse --show-toplevel)"
 
-2. Answer the questionnaire. Copier renders the configuration from your
-  answers and commits the new files automatically (it does not push).
-  The clean git status that leaves you with matters for the next step.
+2. Answer the questionnaire. Copier writes the files from your answers. It
+  does not commit them.
 
 3. Run `prek run --all-files` and fix what the checks report. Expect a large
   diff: the formatters rewrite the whole repository on first contact. Commit
@@ -63,7 +67,48 @@ Generating a configuration
 
 4. Run `prek install` so the checks run on every commit.
 
-5. Commit.
+5. Commit. Do not push yet: the GitHub setup below has an order.
+
+----------------------------------------------------------------------
+GitHub setup (with `github: true`)
+----------------------------------------------------------------------
+
+Do these after the commit, in this order. Guide:
+https://ninerealmlabs.github.io/repo-template/user-guide/set-up-a-repo.html
+
+1. Create a GitHub App for Renovate (one app serves every repo) and install
+  it on the repo. Repository permissions: Contents, Issues, Pull requests,
+  Workflows, and Commit statuses read and write; Dependabot alerts read.
+  https://ninerealmlabs.github.io/repo-template/user-guide/github-app.html
+
+2. Set the variable BOT_APP_CLIENT_ID (the app's client ID, not its app ID)
+  and the secret BOT_APP_PRIVATE_KEY (the whole .pem file). In an
+  organization repo, also set the variable BOT_APP_SLUG (the app's slug).
+  Organization-level values cover every repo in the organization.
+
+3. Push. Pushing `.github/renovate.json5` to main starts the Renovate
+  workflow; without step 2 it fails with "Renovate app not set up".
+
+4. Apply the GitHub settings. The script is not rendered into the repo; run
+  it from a release tag, or from a clone of repo-template:
+
+  uv run https://raw.githubusercontent.com/ninerealmlabs/repo-template/<version>/scripts/github_settings.py \
+    OWNER --repo REPO --bot-app SLUG            # prints the plan
+  # same command plus --apply                   # makes the changes
+
+  Run it after the push: it makes the `prek` and `pr-title` checks required
+  only when their workflows are on the default branch. Without --repo it
+  covers every active repo of OWNER.
+
+After the settings apply, the default branch takes changes only through
+pull requests (an organization admin can bypass only by merging one),
+commits on it must be signed, merges are squash-only, only collaborators
+(write access or more; the Renovate app counts) can open PRs, and
+GITHUB_TOKEN is read-only by default. Dependabot alerts stay on, because Renovate reads them
+to open vulnerability-fix PRs; Dependabot security updates are turned off so
+the two bots do not open the same fix. Delete any `.github/dependabot.yml`,
+or Dependabot also opens version-update PRs. Details:
+https://ninerealmlabs.github.io/repo-template/user-guide/protect-main.html
 
 `--trust` is mandatory on copy, update, and recopy. `copier.yaml` loads
 `extensions/detect.py` as a Jinja extension, and Copier will not execute
@@ -301,12 +346,12 @@ https://copier.readthedocs.io/en/latest/updating/#how-the-update-works):
   for confirmation
 - It re-applies the previously obtained diff, then runs post-migrations
 
-Changing an answer: re-run `copier update --trust` and answer differently at
+Changing an answer: re-run `copier update --trust --answers-file .copier-answers.yaml` and answer differently at
 the prompt. Files gated on the old answer are deleted and files gated on the
 new one are created. A rename renders as delete-then-create, which discards
 local edits with no conflict marker, so move anything worth keeping out of
 the way first. To move a Prettier project to Biome, run
-`copier update --trust --data web_format_tool=biome` once; this removes
+`copier update --trust --answers-file .copier-answers.yaml --data web_format_tool=biome` once; this removes
 .prettierrc.yaml and .prettierignore and adds .biome.jsonc.
 
 ----------------------------------------------------------------------
@@ -330,7 +375,7 @@ Survey aborts partway through
 prettier: command not found
   The prettier hook uses `language: system`; the runner does not install it.
   Install prettier, or move to biome with
-  `copier update --trust --data web_format_tool=biome`.
+  `copier update --trust --answers-file .copier-answers.yaml --data web_format_tool=biome`.
 
 typos cannot find its config
   The typos hook may require `.typos.toml` to already be committed before
@@ -374,7 +419,7 @@ A workflow fails with "Resource not accessible by integration"
 A PR waits forever on `prek` or `pr-title`
   The ruleset requires the check and no workflow on the PR's branch
   reports it. Update a branch that predates the workflow from the default
-  branch; restore a deleted workflow with `copier update --trust`.
+  branch; restore a deleted workflow with `copier update --trust --answers-file .copier-answers.yaml`.
 
 Renovate PRs in an organization repo wait for approval
   Set the variable BOT_APP_SLUG (organization or repo) to the Renovate
@@ -395,7 +440,12 @@ Relevant when contributing to the template rather than consuming it.
 - skills/: hand-written agent skill published with the docs.
 - site_root/: files copied verbatim to the root of the built site.
 - great-docs.yml: documentation site configuration.
-- README.md: rendered as the documentation homepage.
+- README.md: rendered as the documentation homepage; a short introduction
+  that links to the guide pages.
+- user_guide/: the guide pages; great-docs.yml sets their sidebar order.
+- scripts/github_settings.py: applies the GitHub settings; never rendered.
+- justfile: task recipes for maintainers; `just` lists them.
+- CONTRIBUTING.md: how to change, try, and release the template.
 
 Optional files are gated by a Jinja conditional embedded in the filename.
 When the condition is false the filename renders empty and Copier writes
@@ -408,15 +458,18 @@ The `.jinja` suffix is stripped on render and is configured by
 `_templates_suffix` in `copier.yaml`. Files without the suffix are copied
 verbatim.
 
-Local development:
+Local development (details in CONTRIBUTING.md):
 
   uv sync                     # installs Great Docs and Quarto
-  uv run great-docs build
-  uv run great-docs preview
+  just docs-build             # or: uv run great-docs build
+  just docs-preview           # or: uv run great-docs preview
+  just test                   # tests for scripts/
 
   # Run the template against itself using the current branch's commits
-  copier recopy --trust --vcs-ref "HEAD" /path/to/repo-template \
-    --answers-file .copier-answers.yaml
+  copier recopy --trust --vcs-ref HEAD --answers-file .copier-answers.yaml .
+
+Rendered repos get the latest release, not main. The docs site publishes
+only when a release is published, so it describes what Copier renders.
 
 ----------------------------------------------------------------------
 Other project setup tools

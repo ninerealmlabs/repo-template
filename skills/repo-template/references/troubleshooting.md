@@ -35,7 +35,7 @@ As a workaround, pass the value on the command line: `copier copy --trust --data
 
 **Cause**: the corresponding question was answered `no`, so the conditional filename rendered empty.
 
-**Fix**: `copier update --trust` and answer `yes`.
+**Fix**: `copier update --trust --answers-file .copier-answers.yaml` and answer `yes`.
 
 ## Update conflicts
 
@@ -66,7 +66,7 @@ To avoid it, copy customizations out before re-answering.
 
 **Cause**: the `prettier` hook uses `language: system` — the runner does not install it.
 
-**Fix**: install the tool (`npm install -g prettier`), or move to Biome with `copier update --trust --data web_format_tool=biome`.
+**Fix**: install the tool (`npm install -g prettier`), or move to Biome with `copier update --trust --answers-file .copier-answers.yaml --data web_format_tool=biome`.
 
 ### `typos` cannot find its config
 
@@ -142,11 +142,33 @@ Fix the repo; do not loosen the setting.
 The script keeps a required check once it has added it.
 
 **Fix**: if the branch predates the workflow, update it from the default branch.
-If the workflow was deleted, restore it with `copier update --trust`.
+If the workflow was deleted, restore it with `copier update --trust --answers-file .copier-answers.yaml`.
+
+### Dependabot and Renovate open PRs for the same update
+
+**Cause**: Dependabot security updates are on, or the repo has a `.github/dependabot.yml` that turns on Dependabot version updates.
+
+**Fix**: run `scripts/github_settings.py`, which turns Dependabot security updates off and keeps Dependabot alerts on (Renovate reads the alerts to open its own vulnerability-fix PRs).
+Delete `.github/dependabot.yml`.
 
 ### Renovate PRs in an organization repo wait for approval
 
 **Cause**: `renovate-approve.yaml` approves only when the variable `BOT_APP_SLUG` names the Renovate app, and GitHub Actions is allowed to approve PRs.
 
 **Fix**: set `BOT_APP_SLUG`, as an organization or repo variable, to the app's slug: the name in its PRs' author `<slug>[bot]` and in `https://github.com/apps/<slug>`, not the app ID or client ID.
-Then turn on "Allow GitHub Actions to create and approve pull requests".
+The script turns on "Allow GitHub Actions to create and approve pull requests" for the repo and the organization; the organization part needs an organization admin, so if the script reported it as failed, an organization admin must run it or set it by hand.
+
+### `Renovate app not set up`
+
+**Cause**: the Renovate workflow cannot see the variable `BOT_APP_CLIENT_ID` or the secret `BOT_APP_PRIVATE_KEY`.
+
+**Fix**: set both, on the repo or its organization: the app's client ID (not its app ID), and the whole `.pem` private key file.
+
+### Token step fails with `Not Found`
+
+**Cause**: the error names "get a repository installation for the authenticated app".
+The app's credentials work, but the app is not installed on this repo.
+A repo deleted and created again under the same name is a new repo, and drops out of an app installed on selected repositories.
+
+**Fix**: add the repo to the app's repository access.
+If the app already lists the repo, `BOT_APP_CLIENT_ID` belongs to a different app.

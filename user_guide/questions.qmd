@@ -1,0 +1,119 @@
+---
+title: Survey questions
+---
+
+Copier renders the template from your answers, so each repo gets only the tools it needs.
+Copying config files by hand would also work once, but the copies drift as the template improves.
+Copier records which template release your repo came from, so `copier update` can bring in later improvements and keep the edits you made.
+
+`copier copy` starts an interactive survey with one yes/no question for each group of tools.
+Your answers decide which config files and hooks the repo gets.
+Copier saves them in `.copier-answers.yaml`, and `copier update` asks the questions again with your saved answers as the defaults, so you can turn a tool on or off later.
+
+## The questions
+
+Every answer defaults to yes, except `markdown_render_check`.
+A hook runs only on the files it checks, so a yes for a language that the repo does not use adds a config file and nothing else.
+Answer no where the "Answer no when" column fits your repo.
+
+| Question and prompt                                                                                                   | Adds                                                                                                  | Answer no when                                                                                     |
+| --------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `ai`: Prepare AGENTS.md?                                                                                               | `AGENTS.md`, instructions for AI coding agents                                                        | You keep your own `AGENTS.md`, or nobody uses AI coding agents in the repo                         |
+| `conventional_commits`: Use conventional commits?                                                                      | The `commitizen` hook on each commit message; with `github`, the `pr-title` workflow                  | The project does not use [Conventional Commits](https://www.conventionalcommits.org/) messages     |
+| `editorconfig`: Use editorconfig?                                                                                      | `.editorconfig` and the `editorconfig-checker` hook                                                   | You keep your own `.editorconfig`                                                                  |
+| `markdown`: Lint and format markdown?                                                                                  | `.mdformat.toml`, `.rumdl.toml`, and the `mdformat` and `rumdl-fmt` hooks                             | You do not want the hooks to rewrap and reformat your markdown files                               |
+| `markdown_render_check`: Include a script that checks markdown still renders the same after formatting? (needs pandoc) | `check_markdown_render.py` in the directory you choose; see [below](#the-markdown-render-check)       | Answer yes only if you change formatter settings and have pandoc installed                         |
+| `python`: Lint and format python?                                                                                      | `.ruff.toml`, `tests/test_*_security_audit.py`, and the `ruff-check`, `ruff-format`, `nbstripout` hooks | The repo has no Python or notebooks                                                                |
+| `docker`: Lint and check docker files?                                                                                 | `.hadolint.yaml` and the `hadolint` hook                                                              | The repo has no Dockerfiles                                                                        |
+| `github`: Add GitHub repo setup (Renovate config and workflows)?                                                        | `.github/renovate.json5` and the four workflows in [Renovate and workflows](renovate-and-workflows.qmd) | The repo is not on GitHub, or you do not want Renovate                                             |
+| `github_actions`: Validate GitHub Actions workflows and audit their security posture?                                  | The `check-github-workflows`, `check-github-actions`, and `zizmor` hooks                              | The repo has no GitHub Actions workflows                                                           |
+| `shell`: Lint and format shell scripts?                                                                                | `.shellcheckrc` and the `shellcheck` and `shfmt` hooks                                                | The repo has no shell scripts                                                                      |
+| `web_format`: Lint and format JS/TS/JSON/HTML/CSS and related files?                                                   | The web formatter's config and hook; see [the web formatter](#copier-needs---trust-to-detect-two-values) | You do not want JS, TS, JSON, HTML, or CSS files reformatted                                       |
+| `yaml`: Lint and format YAML?                                                                                          | `.yamllint.yaml`, `.biome.jsonc`, and the `yamllint` and `biome-check` hooks                          | You do not want YAML files reformatted                                                             |
+| `typos`: Check for typos?                                                                                              | `.typos.toml` and the `typos` hook                                                                    | Never, in most repos: add a word that `typos` gets wrong to `.typos.toml`                          |
+
+If you answer yes to `markdown_render_check`, Copier also asks `markdown_render_check_dir`: the directory for the script, `scripts` by default.
+
+Every repo also gets `.pre-commit-config.yaml`, `.gitattributes`, `.gitignore`, and `.copier-answers.yaml`, plus these hooks: the `pre-commit/pre-commit-hooks` set (large files, merge conflicts, private keys, file syntax, line endings, whitespace), `forbid-yml`, `forbid-rej`, `remove-crlf`, `fix-smartquotes`, `fix-ligatures`, `gitleaks`, and `strip-exif`.
+
+## The tools
+
+| Tool                                                                   | What it does                                                                                  |
+| ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| [prek](https://github.com/j178/prek)                                   | Runs the hooks; the default hook runner                                                       |
+| [pre-commit](https://pre-commit.com/)                                  | Runs the hooks from the same `.pre-commit-config.yaml`, if you prefer it to prek              |
+| [Biome](https://biomejs.dev/)                                          | Formats and lints JS, TS, JSON, CSS, and HTML; also formats YAML when `yaml` is on           |
+| [check-jsonschema](https://github.com/python-jsonschema/check-jsonschema) | Checks the structure of GitHub Actions workflows and actions                                |
+| [commitizen](https://commitizen-tools.github.io/commitizen/)           | Checks that commit messages follow Conventional Commits                                       |
+| [EditorConfig](https://editorconfig.org/)                              | Keeps editors on the same indentation and line endings                                        |
+| [hadolint](https://github.com/hadolint/hadolint)                       | Lints Dockerfiles                                                                             |
+| [mdformat](https://github.com/hukkin/mdformat)                         | Formats markdown                                                                              |
+| [rumdl](https://github.com/rvben/rumdl-pre-commit)                     | Lints and formats markdown                                                                    |
+| [Prettier](https://prettier.io/)                                       | Formats web files, only in a repo that already uses it                                        |
+| [ruff](https://github.com/astral-sh/ruff)                              | Lints and formats Python, including Python code blocks in markdown when `markdown` is on     |
+| [shellcheck](https://github.com/koalaman/shellcheck)                   | Lints shell scripts                                                                           |
+| [shfmt](https://github.com/mvdan/sh)                                   | Formats shell scripts                                                                         |
+| [typos](https://github.com/crate-ci/typos)                             | Finds spelling mistakes in code and text                                                      |
+| [yamllint](https://github.com/adrienverge/yamllint)                    | Lints YAML                                                                                    |
+| [zizmor](https://github.com/zizmorcore/zizmor)                         | Finds security problems in GitHub Actions workflows                                           |
+
+## Tools you install yourself
+
+The hook runner installs every tool except these two.
+A hook that needs one of them fails until that missing tool is available on your `PATH`.
+
+| Tool                             | Needed when                   | Install                                       |
+| -------------------------------- | ----------------------------- | --------------------------------------------- |
+| [Prettier](https://prettier.io/) | Prettier is the web formatter | `npm install -g prettier`                     |
+| [pandoc](https://pandoc.org/)    | `markdown_render_check` is on | `brew install pandoc` or `apt install pandoc` |
+
+## Copier needs `--trust` to detect two values
+
+Copier needs `--trust` because the template runs its own code, `extensions/detect.py`, to look at your repo and choose two values: the hook runner and the web formatter.
+They are not survey questions.
+Copier does not save them in `.copier-answers.yaml`, so it detects them again on every run.
+
+| Value         | Detected from                                                                                                | If nothing is found |
+| ------------- | ------------------------------------------------------------------------------------------------------------ | ------------------- |
+| hook runner   | installed git hook shims, a `prek.toml`, how CI pipelines call the runner, or which runner is on your `PATH` | `prek`              |
+| web formatter | an existing `.pre-commit-config.yaml`, Biome or Prettier config files, or `package.json` dependencies        | Biome               |
+
+prek and pre-commit read the same `.pre-commit-config.yaml`, so the hook runner value changes only which runner the rendered comments and messages name.
+
+Biome is the default web formatter for new repos.
+Prettier is kept only for compatibility with repos that already use it.
+To move a Prettier repo to Biome, run `copier update --trust --answers-file .copier-answers.yaml --data web_format_tool=biome` once; after that, detection finds the Biome hook.
+
+## The `.gitignore`
+
+The template writes a `.gitignore` that ignores everything (`*`), then lists the files the template writes and common directories (`.github/`, `docs/`, `scripts/`, `src/`, `tests/`).
+A file that an agent or a tool adds to the repo stays out of git until you list it.
+Because of that, each new top-level file or directory needs its own lines in `.gitignore`, or `git add` skips it:
+
+```gitignore
+!/charts/
+!/charts/**
+```
+
+Copier writes the file only when the repo has none.
+An existing `.gitignore` is never replaced, and your additions survive `copier update`.
+
+## The markdown render check
+
+If you answer yes to `markdown_render_check`, the template writes `check_markdown_render.py` into the directory you choose.
+Formatters rewrap text and change list markers, and a reader should not notice those changes, but a rewrap can split a link across lines and break it.
+The script renders each markdown file with pandoc before and after formatting, and reports only what a reader would see differently.
+
+```sh
+# Compare the working tree against HEAD, after you run your formatters
+./scripts/check_markdown_render.py
+
+# Check what your hooks would do, on a throwaway copy of the tree
+./scripts/check_markdown_render.py --run-hooks
+
+# Report which tools are missing
+./scripts/check_markdown_render.py --doctor
+```
+
+The script is not a hook, so run it yourself when you change formatter settings.
+It is off by default because it needs pandoc.
