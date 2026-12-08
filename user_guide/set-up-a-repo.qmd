@@ -82,19 +82,17 @@ In the repo's Actions tab, the "Renovate" run should pass.
 
 ## Step 5: Apply the GitHub settings
 
-Preview the changes, then apply them:
+From inside your repo, preview the changes, then apply them:
 
 ```sh
 # Preview: prints what would change, and changes nothing
-uv run https://raw.githubusercontent.com/ninerealmlabs/repo-template/<version>/scripts/github_settings.py \
-  OWNER --repo REPO --bot-app SLUG
+uv run https://raw.githubusercontent.com/ninerealmlabs/repo-template/<version>/scripts/github_settings.py
 
 # Apply
-uv run https://raw.githubusercontent.com/ninerealmlabs/repo-template/<version>/scripts/github_settings.py \
-  OWNER --repo REPO --bot-app SLUG --apply
+uv run https://raw.githubusercontent.com/ninerealmlabs/repo-template/<version>/scripts/github_settings.py --apply
 ```
 
-Replace `OWNER` with your account or organization, `REPO` with the repo name, and `SLUG` with the Renovate app's slug.
+The script changes the repo that the directory's git remote points to.
 The address runs the script from release `<version>`, the latest in the [changelog](../changelog.html).
 In the preview, the line for `standard: default branch` should end with `checks: ['pr-title', 'prek']`.
 If a check is missing, its workflow is not on `main` yet.

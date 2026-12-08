@@ -64,8 +64,8 @@ To run it now, start the "Renovate" workflow by hand from the Actions tab.
 
 ## A release workflow cannot create its tag
 
-The tag ruleset lets only admins and the app named with `--bot-app` create tags.
-Run `scripts/github_settings.py` again with `--bot-app` and the slug of the app that creates the release.
+The tag ruleset lets only admins and the app with the App ID the settings script found create tags.
+Set the variable [`BOT_APP_ID`](github-app.qmd#variables-and-secret) to the App ID of the app that creates the release, then run `scripts/github_settings.py` again.
 
 ## A hook fails with "command not found"
 

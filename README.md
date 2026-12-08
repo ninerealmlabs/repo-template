@@ -30,11 +30,11 @@ git push
 
 # 3. Make GitHub enforce the checks: preview, then apply
 SETTINGS=https://raw.githubusercontent.com/ninerealmlabs/repo-template/<version>/scripts/github_settings.py
-uv run "$SETTINGS" OWNER --repo REPO --bot-app SLUG
-uv run "$SETTINGS" OWNER --repo REPO --bot-app SLUG --apply
+uv run "$SETTINGS"
+uv run "$SETTINGS" --apply
 ```
 
-In step 3, replace `OWNER` with your account or organization, `REPO` with the repo name, and `SLUG` with the Renovate app's slug.
+Step 3 changes the GitHub repo that the directory's git remote points to.
 The address runs the script from release `<version>`.
 Push before step 3: the script requires the `prek` and `pr-title` checks only when their workflows are already on `main`.
 
