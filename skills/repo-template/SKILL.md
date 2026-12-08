@@ -56,19 +56,19 @@ skills/repo-template/
 
 ## When to use what
 
-| Need                                     | Use                                                                                           |
-| ---------------------------------------- | --------------------------------------------------------------------------------------------- |
-| Add hooks to a repo for the first time   | `copier copy --trust gh:ninerealmlabs/repo-template .`                                        |
-| Pull in newer template revisions         | `copier update --trust --answers-file .copier-answers.yaml`                                   |
-| Re-render with the same answers          | `copier recopy --trust --answers-file .copier-answers.yaml`                                   |
-| Change an answer (e.g. disable `docker`) | `copier update --trust --answers-file .copier-answers.yaml`, then re-answer at the prompt     |
-| Move a Prettier project to Biome         | `copier update --trust --answers-file .copier-answers.yaml --data web_format_tool=biome`      |
-| Preview the GitHub settings              | `scripts/github_settings.py OWNER --repo REPO --bot-app SLUG` (from a clone of repo-template) |
-| Apply the GitHub settings                | the same command with `--apply`                                                               |
-| Run every hook now                       | `prek run --all-files`                                                                        |
-| Run one hook                             | `prek run --all-files <hook-id>`                                                              |
-| Install the git hooks                    | `prek install`                                                                                |
-| Skip a hook for one commit               | `SKIP=<hook-id> git commit ...`                                                               |
+| Need                                     | Use                                                                                       |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Add hooks to a repo for the first time   | `copier copy --trust gh:ninerealmlabs/repo-template .`                                    |
+| Pull in newer template revisions         | `copier update --trust --answers-file .copier-answers.yaml`                               |
+| Re-render with the same answers          | `copier recopy --trust --answers-file .copier-answers.yaml`                               |
+| Change an answer (e.g. disable `docker`) | `copier update --trust --answers-file .copier-answers.yaml`, then re-answer at the prompt |
+| Move a Prettier project to Biome         | `copier update --trust --answers-file .copier-answers.yaml --data web_format_tool=biome`  |
+| Preview the GitHub settings              | `scripts/github_settings.py` (run inside the target repo, from a clone of repo-template)  |
+| Apply the GitHub settings                | the same command with `--apply`                                                           |
+| Run every hook now                       | `prek run --all-files`                                                                    |
+| Run one hook                             | `prek run --all-files <hook-id>`                                                          |
+| Install the git hooks                    | `prek install`                                                                            |
+| Skip a hook for one commit               | `SKIP=<hook-id> git commit ...`                                                           |
 
 ## Core concepts
 

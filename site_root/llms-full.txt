@@ -84,6 +84,8 @@ https://ninerealmlabs.github.io/repo-template/user-guide/set-up-a-repo.html
 2. Set the variable BOT_APP_CLIENT_ID (the app's client ID, not its app ID)
   and the secret BOT_APP_PRIVATE_KEY (the whole .pem file). In an
   organization repo, also set the variable BOT_APP_SLUG (the app's slug).
+  If a release workflow creates tags as the app, set the variable BOT_APP_ID
+  (the app's numeric App ID); the settings script reads it for the tag ruleset.
   Organization-level values cover every repo in the organization.
 
 3. Push. Pushing `.github/renovate.json5` to main starts the Renovate
@@ -92,13 +94,13 @@ https://ninerealmlabs.github.io/repo-template/user-guide/set-up-a-repo.html
 4. Apply the GitHub settings. The script is not rendered into the repo; run
   it from a release tag, or from a clone of repo-template:
 
-  uv run https://raw.githubusercontent.com/ninerealmlabs/repo-template/<version>/scripts/github_settings.py \
-    OWNER --repo REPO --bot-app SLUG            # prints the plan
-  # same command plus --apply                   # makes the changes
+  # Run inside the repo; the script changes the repo its git remote points to.
+  uv run https://raw.githubusercontent.com/ninerealmlabs/repo-template/<version>/scripts/github_settings.py
+  # prints the plan; the same command plus --apply makes the changes
 
   Run it after the push: it makes the `prek` and `pr-title` checks required
-  only when their workflows are on the default branch. Without --repo it
-  covers every active repo of OWNER.
+  only when their workflows are on the default branch. Given OWNER and no
+  --repo, it covers every active repo of OWNER.
 
 After the settings apply, the default branch takes changes only through
 pull requests (an organization admin can bypass only by merging one),

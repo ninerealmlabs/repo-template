@@ -7,7 +7,7 @@ default:
 
 # --- github ------------------------------------------------------------------
 
-# For example: `just github-settings ninerealmlabs --repo my-repo --bot-app my-bot-app`
+# For example: `just github-settings ninerealmlabs --repo my-repo`
 [doc("Preview the standard GitHub settings for OWNER's repos; add `--apply` to apply them.")]
 [group('github')]
 [positional-arguments]

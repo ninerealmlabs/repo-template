@@ -21,14 +21,21 @@ security-update PRs are off, so the two bots do not open the same fix twice.
 A status check is required only when its workflow exists on the default branch (`prek.yaml` gives
 `prek`, `pr-title.yaml` gives `pr-title`). Checks already required by this script's ruleset are kept.
 
+The bot app is the one a release workflow uses to create tags. Its numeric App ID comes from
+`--bot-app`, else from the Actions variable `BOT_APP_ID` on the repo, else from the organization.
+The App ID is the number on the app's settings page, not its client ID: the tag ruleset names a
+bypass actor only by App ID, and GitHub hides a private app from a lookup by slug.
+
 Rulesets are matched by name, so running the script again updates them in place. Other rulesets and
 classic branch protection are reported, never changed. Without `--apply`, the script only reads.
 
 Requires `gh`, authenticated as an admin of the repos. Organization-level settings also need the
 `admin:org` scope (`gh auth refresh -h github.com -s admin:org`).
 
+Without OWNER, the script works on the one repo that the current directory's git remote points to.
+
 Usage:
-    scripts/github_settings.py OWNER [--repo NAME ...] [--bot-app SLUG] [--apply] [--verbose]
+    scripts/github_settings.py [OWNER] [--repo NAME ...] [--bot-app APP_ID] [--apply] [--verbose]
 """
 
 from __future__ import annotations
@@ -44,6 +51,7 @@ from typing import Any
 
 BRANCH_RULESET = "standard: default branch"
 TAG_RULESET = "standard: tags"
+BOT_APP_VARIABLE = "BOT_APP_ID"
 
 # Workflow file on the default branch -> the status check its job reports.
 WORKFLOW_CHECKS = {"prek.yaml": "prek", "pr-title.yaml": "pr-title"}
@@ -86,6 +94,8 @@ class RepoFacts:
     bot_app_id: int | None
     # False when GitHub answers 403: rulesets on private repos need a paid plan.
     rulesets_available: bool = True
+    # Where bot_app_id came from: "--bot-app", "repo variable", or "organization variable".
+    bot_app_source: str | None = None
 
 
 def _admin_bypass(owner_is_org: bool) -> dict[str, Any]:
@@ -235,7 +245,9 @@ def plan_repo(facts: RepoFacts) -> list[Request]:
         return plan
     branch = _upsert(facts, branch_ruleset(facts.owner_is_org, checks))
     plan.append(Request(branch.method, branch.path, f"{branch.summary}; checks: {checks or 'none'}", branch.body))
-    plan.append(_upsert(facts, tag_ruleset(facts.bot_app_id)))
+    tags = _upsert(facts, tag_ruleset(facts.bot_app_id))
+    app = f"app {facts.bot_app_id} ({facts.bot_app_source})" if facts.bot_app_id is not None else "no app"
+    plan.append(Request(tags.method, tags.path, f"{tags.summary}; tags by admins and {app}", tags.body))
     return plan
 
 
@@ -252,7 +264,8 @@ def notices(facts: RepoFacts) -> list[str]:
         found.append("also has classic branch protection on the default branch; its rules stack with the ruleset")
     if facts.bot_app_id is None:
         found.append(
-            "no --bot-app given, so only admins can create tags; a release workflow that tags as the app fails"
+            f"no {BOT_APP_VARIABLE} variable and no --bot-app, so only admins can create tags;"
+            " a release workflow that tags as the app fails"
         )
     return found
 
@@ -298,6 +311,20 @@ class Gh:
             return [item for page in data for item in page]
         return data
 
+    def repo_here(self) -> tuple[str, str]:
+        """Return (owner, name) of the GitHub repo that the current directory's git remote points to."""
+        proc = subprocess.run(
+            ["gh", "repo", "view", "--json", "owner,name"],
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+        )
+        if proc.returncode != 0:
+            raise GhError(None, f"no OWNER given, and no GitHub repo found here: {proc.stderr.strip()}")
+        data = json.loads(proc.stdout)
+        return data["owner"]["login"], data["name"]
+
 
 def owner_is_org(gh: Gh, owner: str) -> bool:
     """Return whether the owner is an organization rather than a user."""
@@ -314,9 +341,36 @@ def list_repos(gh: Gh, owner: str, is_org: bool) -> list[dict[str, Any]]:
     return [r for r in repos if not r["archived"] and not r["fork"] and (is_org or not r["private"])]
 
 
-def gather_facts(gh: Gh, owner: str, repo: Mapping[str, Any], is_org: bool, bot_app_id: int | None) -> RepoFacts:
-    """Read the repo's workflows, rulesets, and classic branch protection."""
+def parse_app_id(value: str, source: str) -> int:
+    """Return the App ID in a variable's value. Raise GhError when it is not a number."""
+    if not value.strip().isdigit():
+        raise GhError(None, f"{BOT_APP_VARIABLE} from {source} is {value!r}, not the app's numeric App ID")
+    return int(value)
+
+
+def bot_app(gh: Gh, base: str, is_org: bool, override: int | None) -> tuple[int | None, str | None]:
+    """Return the bot app's ID and where it came from: --bot-app, then the repo variable, then the org's."""
+    if override is not None:
+        return override, "--bot-app"
+    try:
+        variable = gh.api("GET", f"{base}/actions/variables/{BOT_APP_VARIABLE}")
+        return parse_app_id(variable["value"], "repo variable"), "repo variable"
+    except GhError as err:
+        if err.status != 404:
+            raise
+    if is_org:
+        # Organization variables visible to this repo; the endpoint returns at most 30 per page.
+        shared = gh.api("GET", f"{base}/actions/organization-variables?per_page=30")
+        for variable in shared["variables"]:
+            if variable["name"] == BOT_APP_VARIABLE:
+                return parse_app_id(variable["value"], "organization variable"), "organization variable"
+    return None, None
+
+
+def gather_facts(gh: Gh, owner: str, repo: Mapping[str, Any], is_org: bool, bot_app_override: int | None) -> RepoFacts:
+    """Read the repo's workflows, rulesets, classic branch protection, and bot app ID."""
     base = f"/repos/{owner}/{repo['name']}"
+    bot_app_id, bot_app_source = bot_app(gh, base, is_org, bot_app_override)
     try:
         entries = gh.api("GET", f"{base}/contents/.github/workflows")
         workflows = frozenset(e["name"] for e in entries)
@@ -330,7 +384,9 @@ def gather_facts(gh: Gh, owner: str, repo: Mapping[str, Any], is_org: bool, bot_
     except GhError as err:
         if err.status != 403:
             raise
-        return RepoFacts(owner, repo["name"], is_org, repo["private"], workflows, {}, False, bot_app_id, False)
+        return RepoFacts(
+            owner, repo["name"], is_org, repo["private"], workflows, {}, False, bot_app_id, False, bot_app_source
+        )
     for summary in summaries:
         # The list omits rules; the single-ruleset call has them.
         rulesets[summary["name"]] = (summary["id"], gh.api("GET", f"{base}/rulesets/{summary['id']}"))
@@ -341,7 +397,9 @@ def gather_facts(gh: Gh, owner: str, repo: Mapping[str, Any], is_org: bool, bot_
         if err.status not in {403, 404}:
             raise
         classic = False
-    return RepoFacts(owner, repo["name"], is_org, repo["private"], workflows, rulesets, classic, bot_app_id)
+    return RepoFacts(
+        owner, repo["name"], is_org, repo["private"], workflows, rulesets, classic, bot_app_id, True, bot_app_source
+    )
 
 
 @dataclass(frozen=True)
@@ -372,19 +430,40 @@ def run_repo(gh: Gh, facts: RepoFacts, *, apply: bool, verbose: bool) -> list[Ou
     return outcomes
 
 
+def target(gh: Gh, owner: str | None, repos: list[str]) -> tuple[str, list[str]]:
+    """Return the owner and repo filter to use. Without an owner, use the repo the current directory is in."""
+    if owner is not None:
+        return owner, repos
+    owner, here = gh.repo_here()
+    return owner, repos or [here]
+
+
 def main(argv: list[str] | None = None, gh: Gh | None = None) -> int:
     """Run the script; return 1 if any API call failed."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("owner", help="GitHub user or organization")
+    parser.add_argument(
+        "owner",
+        nargs="?",
+        help="GitHub user or organization; without it, the owner and repo of the current directory's git remote",
+    )
     parser.add_argument("--repo", action="append", default=[], help="limit to this repo (repeatable)")
-    parser.add_argument("--bot-app", help="slug of the GitHub App allowed to create tags")
+    parser.add_argument(
+        "--bot-app",
+        type=int,
+        metavar="APP_ID",
+        help=f"numeric App ID of the GitHub App allowed to create tags; overrides the {BOT_APP_VARIABLE} variable",
+    )
     parser.add_argument("--apply", action="store_true", help="make the changes; without it, only read and print")
     parser.add_argument("--verbose", action="store_true", help="print each request body")
     args = parser.parse_args(argv)
     gh = gh or Gh()
+    try:
+        args.owner, args.repo = target(gh, args.owner, args.repo)
+    except GhError as err:
+        print(err)
+        return 1
 
     is_org = owner_is_org(gh, args.owner)
-    bot_app_id = gh.api("GET", f"/apps/{args.bot_app}")["id"] if args.bot_app else None
     repos = list_repos(gh, args.owner, is_org)
     if args.repo:
         repos = [r for r in repos if r["name"] in set(args.repo)]
@@ -412,7 +491,7 @@ def main(argv: list[str] | None = None, gh: Gh | None = None) -> int:
     for repo in repos:
         print(f"{args.owner}/{repo['name']}{' (private)' if repo['private'] else ''}")
         try:
-            facts = gather_facts(gh, args.owner, repo, is_org, bot_app_id)
+            facts = gather_facts(gh, args.owner, repo, is_org, args.bot_app)
         except GhError as err:
             print(f"  FAILED to read repo: {err}")
             outcomes.append(Outcome(repo["name"], "read repo", str(err)))

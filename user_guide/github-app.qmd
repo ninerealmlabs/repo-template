@@ -35,9 +35,13 @@ Organization-level values apply to every repo in the organization.
 | `BOT_APP_CLIENT_ID`   | variable | The Client ID from the app's settings page. It is not the App ID.                                                                                                        | every repo              |
 | `BOT_APP_PRIVATE_KEY` | secret   | The whole `.pem` file of a [private key](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/managing-private-keys-for-github-apps) for the app | every repo              |
 | `BOT_APP_SLUG`        | variable | The app's slug: the last part of `https://github.com/apps/<slug>`                                                                                                        | organization repos only |
+| `BOT_APP_ID`          | variable | The App ID from the app's settings page: a number, not the Client ID                                                                                                     | repos whose release workflow creates tags as the app |
 
 The slug is also the author name on the app's pull requests: an app with the slug `my-renovate-bot` opens them as `my-renovate-bot[bot]`.
-`scripts/github_settings.py` takes the same slug in its `--bot-app` option.
+
+Only `scripts/github_settings.py` reads `BOT_APP_ID`: it lets that app create tags past the tag ruleset, which names an app only by its App ID.
+The workflows use `BOT_APP_CLIENT_ID` instead.
+A personal account has no account-level variables, so set `BOT_APP_ID` on each repo that needs it.
 
 If `BOT_APP_CLIENT_ID` or `BOT_APP_PRIVATE_KEY` is missing, the Renovate workflow fails with "Renovate app not set up".
 If the app is not installed on the repo, the workflow fails at its token step with `Not Found`.

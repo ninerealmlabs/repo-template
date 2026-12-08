@@ -39,8 +39,10 @@ kept current with `copier update`.
 - `copier recopy --trust --answers-file .copier-answers.yaml`: re-render with the recorded answers
 - `prek run --all-files`: run every hook
 - `prek install`: install the git hooks
-- `scripts/github_settings.py OWNER [--repo NAME ...] [--bot-app SLUG] [--apply]`: apply the standard
+- `scripts/github_settings.py [OWNER] [--repo NAME ...] [--bot-app APP_ID] [--apply]`: apply the standard
   GitHub rulesets and repo settings to a user's or organization's repos; prints the plan without `--apply`.
+  Without `OWNER`, it changes only the repo that the current directory's git remote points to.
+  The app allowed to create tags comes from `--bot-app`, else the `BOT_APP_ID` variable (repo, then organization).
   Needs `gh` logged in as a repo admin (plus `admin:org` for organizations). The script is not rendered
   into the repo: run it from a clone, or without one as
   `uv run https://raw.githubusercontent.com/ninerealmlabs/repo-template/<version>/scripts/github_settings.py`.

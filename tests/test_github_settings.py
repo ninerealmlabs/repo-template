@@ -164,9 +164,15 @@ def test_notices_report_rulesets_and_protection_left_alone() -> None:
 class FakeGh(gs.Gh):
     """Answers from `responses`, keyed by (method, path). A GhError value is raised."""
 
-    def __init__(self, responses: dict[tuple[str, str], Any]) -> None:
+    def __init__(self, responses: dict[tuple[str, str], Any], here: tuple[str, str] | None = ("o", "a")) -> None:
         super().__init__()
         self.responses = responses
+        self.here = here
+
+    def repo_here(self) -> tuple[str, str]:
+        if self.here is None:
+            raise gs.GhError(None, "no OWNER given, and no GitHub repo found here: not a git repository")
+        return self.here
 
     def api(self, method: str, path: str, body: Any = None, *, paginate: bool = False) -> Any:
         self.calls.append((method, path))
@@ -189,11 +195,12 @@ def account(owner_type: str, repos: list[dict[str, Any]]) -> dict[tuple[str, str
     )
     responses: dict[tuple[str, str], Any] = {
         ("GET", f"/users/{owner}"): {"type": owner_type},
-        ("GET", "/apps/bot"): {"id": 42},
         ("GET", list_path): repos,
     }
     for r in repos:
         base = f"/repos/{owner}/{r['name']}"
+        responses[("GET", f"{base}/actions/variables/BOT_APP_ID")] = gs.GhError(404, "Not Found")
+        responses[("GET", f"{base}/actions/organization-variables?per_page=30")] = {"total_count": 0, "variables": []}
         responses[("GET", f"{base}/contents/.github/workflows")] = [{"name": "prek.yaml"}]
         responses[("GET", f"{base}/rulesets?includes_parents=false&per_page=100")] = []
         responses[("GET", f"{base}/branches/main/protection")] = gs.GhError(404, "Branch not protected")
@@ -214,7 +221,7 @@ def test_list_repos_keeps_active_repos_and_drops_a_users_private_ones() -> None:
 
 def test_dry_run_makes_no_changes(capsys: pytest.CaptureFixture[str]) -> None:
     gh = FakeGh(account("Organization", [repo_json("a"), repo_json("b")]))
-    assert gs.main(["o", "--bot-app", "bot"], gh=gh) == 0
+    assert gs.main(["o", "--bot-app", "42"], gh=gh) == 0
     assert all(method == "GET" for method, _ in gh.calls)
     assert "would POST /repos/o/a/rulesets" in capsys.readouterr().out
 
@@ -223,7 +230,7 @@ def test_apply_continues_past_a_failed_call_and_exits_nonzero(capsys: pytest.Cap
     responses = account("User", [repo_json("a"), repo_json("b")])
     responses[("PATCH", "/repos/o/a")] = gs.GhError(422, "Validation Failed")
     gh = FakeGh(responses)
-    assert gs.main(["o", "--bot-app", "bot", "--apply"], gh=gh) == 1
+    assert gs.main(["o", "--bot-app", "42", "--apply"], gh=gh) == 1
     assert ("PATCH", "/repos/o/b") in gh.calls
     assert ("POST", "/repos/o/a/rulesets") in gh.calls  # a's later calls still ran
     assert "1 call(s) failed" in capsys.readouterr().out
@@ -236,6 +243,78 @@ def test_rulesets_refused_on_a_private_org_repo_still_applies_its_other_settings
     assert gs.main(["o", "--apply"], gh=gh) == 0
     assert ("PATCH", "/repos/o/secret") in gh.calls
     assert not any("rulesets" in path for method, path in gh.calls if method != "GET")
+
+
+def run_apply(responses: dict[tuple[str, str], Any], *argv: str) -> list[int]:
+    """Run --apply on repo a and return the app IDs the tag ruleset lets bypass it."""
+    posted: list[Any] = []
+
+    class Recording(FakeGh):
+        def api(self, method: str, path: str, body: Any = None, *, paginate: bool = False) -> Any:
+            if method == "POST" and body and body.get("name") == gs.TAG_RULESET:
+                posted.append(body)
+            return super().api(method, path, body, paginate=paginate)
+
+    assert gs.main(["o", "--apply", *argv], gh=Recording(responses)) == 0
+    return [a["actor_id"] for a in posted[0]["bypass_actors"] if a["actor_type"] == "Integration"]
+
+
+@pytest.mark.parametrize("owner_type", ["User", "Organization"])
+def test_bot_app_comes_from_the_repo_variable(owner_type: str) -> None:
+    responses = account(owner_type, [repo_json("a")])
+    responses[("GET", "/repos/o/a/actions/variables/BOT_APP_ID")] = {"name": "BOT_APP_ID", "value": "7"}
+    assert run_apply(responses) == [7]
+
+
+def test_bot_app_falls_back_to_the_organization_variable() -> None:
+    responses = account("Organization", [repo_json("a")])
+    responses[("GET", "/repos/o/a/actions/organization-variables?per_page=30")] = {
+        "total_count": 2,
+        "variables": [{"name": "OTHER", "value": "1"}, {"name": "BOT_APP_ID", "value": "8"}],
+    }
+    assert run_apply(responses) == [8]
+
+
+def test_bot_app_flag_overrides_the_variables(capsys: pytest.CaptureFixture[str]) -> None:
+    responses = account("Organization", [repo_json("a")])
+    responses[("GET", "/repos/o/a/actions/variables/BOT_APP_ID")] = {"name": "BOT_APP_ID", "value": "7"}
+    assert run_apply(responses, "--bot-app", "42") == [42]
+    assert "app 42 (--bot-app)" in capsys.readouterr().out
+
+
+def test_no_bot_app_leaves_tags_to_admins(capsys: pytest.CaptureFixture[str]) -> None:
+    assert run_apply(account("User", [repo_json("a")])) == []
+    assert "no BOT_APP_ID variable and no --bot-app" in capsys.readouterr().out
+
+
+def test_a_bot_app_variable_that_is_not_a_number_fails_that_repo(capsys: pytest.CaptureFixture[str]) -> None:
+    responses = account("User", [repo_json("a"), repo_json("b")])
+    responses[("GET", "/repos/o/a/actions/variables/BOT_APP_ID")] = {"name": "BOT_APP_ID", "value": "my-bot"}
+    gh = FakeGh(responses)
+    assert gs.main(["o", "--apply"], gh=gh) == 1
+    assert not any(path.startswith("/repos/o/a") for method, path in gh.calls if method != "GET")
+    assert ("PATCH", "/repos/o/b") in gh.calls
+    assert "not the app's numeric App ID" in capsys.readouterr().out
+
+
+def test_bot_app_flag_takes_only_a_number() -> None:
+    with pytest.raises(SystemExit):
+        gs.main(["o", "--bot-app", "my-bot"], gh=FakeGh(account("User", [])))
+
+
+def test_without_owner_it_works_on_the_repo_in_the_current_directory(capsys: pytest.CaptureFixture[str]) -> None:
+    gh = FakeGh(account("User", [repo_json("a"), repo_json("b")]), here=("o", "a"))
+    assert gs.main([], gh=gh) == 0
+    out = capsys.readouterr().out
+    assert "o/a" in out
+    assert "o/b" not in out
+
+
+def test_without_owner_outside_a_repo_it_stops(capsys: pytest.CaptureFixture[str]) -> None:
+    gh = FakeGh(account("User", [repo_json("a")]), here=None)
+    assert gs.main([], gh=gh) == 1
+    assert gh.calls == []
+    assert "no OWNER given" in capsys.readouterr().out
 
 
 def test_repo_filter_reports_names_out_of_scope(capsys: pytest.CaptureFixture[str]) -> None:
@@ -264,6 +343,15 @@ def test_gh_api_reads_the_status_from_stderr(monkeypatch: pytest.MonkeyPatch) ->
     with pytest.raises(gs.GhError) as err:
         gs.Gh().api("GET", "/x")
     assert err.value.status == 404
+
+
+def test_repo_here_reads_owner_and_name_from_gh_repo_view(monkeypatch: pytest.MonkeyPatch) -> None:
+    out = '{"name": "homelab", "owner": {"id": "x", "login": "ahgraber"}}'
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: completed(0, out))
+    assert gs.Gh().repo_here() == ("ahgraber", "homelab")
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: completed(1, "", "not a git repository"))
+    with pytest.raises(gs.GhError, match="not a git repository"):
+        gs.Gh().repo_here()
 
 
 def test_gh_api_sends_the_body_on_stdin(monkeypatch: pytest.MonkeyPatch) -> None:
