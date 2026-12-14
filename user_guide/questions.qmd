@@ -78,7 +78,8 @@ Copier does not save them in `.copier-answers.yaml`, so it detects them again on
 | hook runner   | installed git hook shims, a `prek.toml`, how CI pipelines call the runner, or which runner is on your `PATH` | `prek`              |
 | web formatter | an existing `.pre-commit-config.yaml`, Biome or Prettier config files, or `package.json` dependencies        | Biome               |
 
-prek and pre-commit read the same `.pre-commit-config.yaml`, so the hook runner value changes only which runner the rendered comments and messages name.
+prek and pre-commit read the same `.pre-commit-config.yaml`, so the hook runner value changes which runner the rendered comments and messages name.
+When the hook runner is `prek` and the `github` answer is on, the file also gets a prek-only `update` block that sets the same 3-day release-age wait as Renovate; pre-commit prints a warning about that key.
 
 Biome is the default web formatter for new repos.
 Prettier is kept only for compatibility with repos that already use it.

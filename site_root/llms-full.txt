@@ -233,9 +233,12 @@ hook runner
   This is not a survey question. It is declared with `when: false`, making
   it a computed value that is excluded from `.copier-answers.yaml` and
   recomputed on every run, so it follows the repo if you switch runners.
-  Both runners read the same `.pre-commit-config.yaml`, so the value only
+  Both runners read the same `.pre-commit-config.yaml`, so the value
   decides which runner the generated comments and the post-copy message
-  name. A wrong guess is cosmetic.
+  name. With prek and `github` on, it also adds a prek-only
+  `update: cooldown_days: 3` block that matches Renovate's
+  `minimumReleaseAge`. A wrong guess does not break hooks; a wrong prek
+  guess makes pre-commit print a warning about the `update` key.
 
 web_format_tool
 

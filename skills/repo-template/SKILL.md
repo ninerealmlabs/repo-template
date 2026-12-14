@@ -87,7 +87,8 @@ Two values are worked out from the target repo rather than asked:
 | `web_format_tool` | an existing `.pre-commit-config.yaml`, biome/prettier config files, or `package.json` deps       | `biome`  |
 
 The hook runner is **not** a survey question and is **not** recorded in `.copier-answers.yaml`.
-Both runners read the same `.pre-commit-config.yaml`, so the detected value only decides which runner the generated comments and post-copy messages name.
+Both runners read the same `.pre-commit-config.yaml`, so the detected value decides which runner the generated comments and post-copy messages name.
+With `prek` and `github` on, it also adds a prek-only `update: cooldown_days: 3` block, which pre-commit reports as an unexpected key.
 It is recomputed on every run, so it follows the repo if you switch runners.
 
 `web_format_tool` is computed the same way.
