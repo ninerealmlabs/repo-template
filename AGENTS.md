@@ -75,7 +75,8 @@ Both are called with `_copier_conf.dst_path` so an existing project keeps the ru
 These helpers must never raise — an exception while rendering a default aborts the survey.
 Loading a Jinja extension requires `--trust`.
 
-`hook_runner` is a computed value (`when: false`), not a question: both runners read the same `.pre-commit-config.yaml`, so the value only selects which one generated comments and messages name.
+`hook_runner` is a computed value (`when: false`), not a question: both runners read the same `.pre-commit-config.yaml`, so the value selects which one generated comments and messages name.
+With `prek` and `github` on, it also renders a prek-only `update: cooldown_days: 3` block, which pre-commit warns about.
 Being hidden, it is excluded from `.copier-answers.yaml` and recomputed on every run.
 `web_format_tool` is computed the same way.
 New projects get `biome`; `prettier` is supported only so a repo that already uses it keeps its setup.

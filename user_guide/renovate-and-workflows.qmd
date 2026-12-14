@@ -19,6 +19,7 @@ Renovate's [Dependency Dashboard docs](https://docs.renovatebot.com/key-concepts
 Renovate then opens one pull request per update, with a title such as `fix(deps): update dependency astral-sh/ruff-pre-commit ( v0.17.5 → v0.17.6 )`.
 It runs every 6 hours, but opens new pull requests only before 5am New York time, so a new repo can wait up to a day for its first ones.
 For most updates, it also waits until the release is at least 3 days old.
+When the hook runner is `prek`, `.pre-commit-config.yaml` sets the same 3-day wait for `prek autoupdate`, so a manual update offers no hook version newer than Renovate would.
 To run Renovate now, start the "Renovate" workflow by hand from the repo's Actions tab.
 
 ## Renovate replaces Dependabot's pull requests

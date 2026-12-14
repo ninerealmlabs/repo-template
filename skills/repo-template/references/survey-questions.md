@@ -71,8 +71,9 @@ Detection order:
 4. Which runner is on `PATH`
 5. Fallback: `prek`
 
-The value only decides which runner the generated comments and the post-copy message name.
-Both runners read the same `.pre-commit-config.yaml`, so a wrong guess is cosmetic.
+The value decides which runner the generated comments and the post-copy message name.
+With `prek` and `github` on, it also adds a prek-only `update: cooldown_days: 3` block that matches Renovate's `minimumReleaseAge`.
+Both runners read the same `.pre-commit-config.yaml`, so a wrong guess does not break hooks; a wrong `prek` guess makes pre-commit print `Unexpected key(s) present at root: update`.
 
 ### `web_format_tool`
 
