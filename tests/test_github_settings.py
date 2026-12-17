@@ -127,13 +127,13 @@ def test_plan_updates_a_ruleset_with_the_same_name_and_creates_a_missing_one() -
     assert by_summary[f"create ruleset '{gs.TAG_RULESET}'"].method == "POST"
 
 
-def test_plan_only_lets_actions_approve_prs_in_an_org() -> None:
+def test_plan_lets_actions_approve_prs_for_users_and_orgs() -> None:
     def approve(f: Any) -> bool:
         req = next(r for r in gs.plan_repo(f) if r.path.endswith("/actions/permissions/workflow"))
         return req.body["can_approve_pull_request_reviews"]
 
     assert approve(facts(owner_is_org=True)) is True
-    assert approve(facts(owner_is_org=False)) is False
+    assert approve(facts(owner_is_org=False)) is True
 
 
 def test_plan_keeps_dependabot_alerts_and_turns_off_its_security_update_prs() -> None:
@@ -149,6 +149,38 @@ def test_plan_skips_rulesets_and_reporting_where_github_refuses_them() -> None:
     assert not any("rulesets" in p for p in paths)
     assert not any("private-vulnerability-reporting" in p for p in paths)
     assert any("vulnerability-alerts" in p for p in paths)
+
+
+def policy_requests(f: Any) -> list[Any]:
+    return [r for r in gs.plan_repo(f) if "/actions/policies" in r.path]
+
+
+def test_event_policy_allows_only_pull_request_target_for_only_the_approval_workflow() -> None:
+    policy = gs.event_policy()
+    assert policy["conditions"]["workflow_path"] == {
+        "include": [".github/workflows/renovate-approve.yaml"],
+        "exclude": [],
+    }
+    assert policy["rules"] == [
+        {"type": "restrict_action_events", "parameters": {"allowed_events": ["pull_request_target"]}}
+    ]
+    assert policy["enforcement"] == "active"
+
+
+@pytest.mark.parametrize("owner_is_org", [True, False])
+def test_plan_adds_the_event_policy_only_to_public_repos_with_the_approval_workflow(owner_is_org: bool) -> None:
+    workflows = frozenset({"renovate-approve.yaml"})
+    [req] = policy_requests(facts(owner_is_org=owner_is_org, workflows=workflows))
+    assert (req.method, req.path) == ("POST", "/repos/o/r/actions/policies")
+    assert req.body["name"] == gs.EVENT_POLICY
+    assert policy_requests(facts(owner_is_org=owner_is_org, private=True, workflows=workflows)) == []
+    assert policy_requests(facts(owner_is_org=owner_is_org, workflows=frozenset({"prek.yaml"}))) == []
+
+
+def test_plan_updates_an_event_policy_with_the_same_name() -> None:
+    f = facts(owner_is_org=True, workflows=frozenset({"renovate-approve.yaml"}), policies={gs.EVENT_POLICY: 9})
+    [req] = policy_requests(f)
+    assert (req.method, req.path) == ("PUT", "/repos/o/r/actions/policies/9")
 
 
 def test_notices_report_rulesets_and_protection_left_alone() -> None:
@@ -243,6 +275,24 @@ def test_rulesets_refused_on_a_private_org_repo_still_applies_its_other_settings
     assert gs.main(["o", "--apply"], gh=gh) == 0
     assert ("PATCH", "/repos/o/secret") in gh.calls
     assert not any("rulesets" in path for method, path in gh.calls if method != "GET")
+
+
+def test_apply_reads_policies_by_name_and_updates_the_event_policy() -> None:
+    responses = account("Organization", [repo_json("a")])
+    responses[("GET", "/repos/o/a/contents/.github/workflows")] = [{"name": "renovate-approve.yaml"}]
+    responses[("GET", "/repos/o/a/actions/policies?has_parents=false&per_page=100")] = {
+        "total_count": 2,
+        "policies": [{"id": 3, "name": "other"}, {"id": 9, "name": gs.EVENT_POLICY}],
+    }
+    gh = FakeGh(responses)
+    assert gs.main(["o", "--apply"], gh=gh) == 0
+    assert ("PUT", "/repos/o/a/actions/policies/9") in gh.calls
+
+
+def test_repos_without_the_approval_workflow_never_read_policies() -> None:
+    gh = FakeGh(account("Organization", [repo_json("a")]))
+    assert gs.main(["o", "--apply"], gh=gh) == 0
+    assert not any("/actions/policies" in path for _, path in gh.calls)
 
 
 def run_apply(responses: dict[tuple[str, str], Any], *argv: str) -> list[int]:

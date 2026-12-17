@@ -22,7 +22,7 @@ You need:
 - [uv](https://docs.astral.sh/uv/), which installs and runs the tools below.
 - [gh](https://cli.github.com/), the GitHub command-line tool, logged in (`gh auth login`) as an admin of the repo.
 - A GitHub App that runs Renovate, installed on the repo, with the variable `BOT_APP_CLIENT_ID` and the secret `BOT_APP_PRIVATE_KEY` set for the repo.
-  In an organization, also set the variable `BOT_APP_SLUG`.
+  Also set the variable `BOT_APP_SLUG`, so that a workflow approves Renovate's pull requests.
   [Renovate app](github-app.qmd) lists what the app needs.
 
 If you skip the Renovate app, Copier and the settings script still work, but the Renovate workflow fails on every run until the app is set up.

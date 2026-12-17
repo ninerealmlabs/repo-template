@@ -157,6 +157,8 @@ Delete `.github/dependabot.yml`.
 
 **Fix**: set `BOT_APP_SLUG`, as an organization or repo variable, to the app's slug: the name in its PRs' author `<slug>[bot]` and in `https://github.com/apps/<slug>`, not the app ID or client ID.
 The script turns on "Allow GitHub Actions to create and approve pull requests" for the repo and the organization; the organization part needs an organization admin, so if the script reported it as failed, an organization admin must run it or set it by hand.
+In a public repo, GitHub blocks `pull_request_target`, and the run fails with "GitHub restricts `pull_request_target` on public repositories by default".
+Push `renovate-approve.yaml` to `main`, then run the script again: it creates the Actions policy `standard: renovate-approve on pull_request_target`, which lets only that workflow file run on that event.
 
 ### `Renovate app not set up`
 

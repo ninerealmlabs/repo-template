@@ -34,7 +34,7 @@ Organization-level values apply to every repo in the organization.
 | --------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
 | `BOT_APP_CLIENT_ID`   | variable | The Client ID from the app's settings page. It is not the App ID.                                                                                                        | every repo              |
 | `BOT_APP_PRIVATE_KEY` | secret   | The whole `.pem` file of a [private key](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/managing-private-keys-for-github-apps) for the app | every repo              |
-| `BOT_APP_SLUG`        | variable | The app's slug: the last part of `https://github.com/apps/<slug>`                                                                                                        | organization repos only |
+| `BOT_APP_SLUG`        | variable | The app's slug: the last part of `https://github.com/apps/<slug>`                                                                                                        | every repo whose Renovate pull requests get approved |
 | `BOT_APP_ID`          | variable | The App ID from the app's settings page: a number, not the Client ID                                                                                                     | repos whose release workflow creates tags as the app |
 
 The slug is also the author name on the app's pull requests: an app with the slug `my-renovate-bot` opens them as `my-renovate-bot[bot]`.
