@@ -49,12 +49,15 @@ The ruleset requires the check, and no workflow on the pull request's branch rep
 ## Renovate pull requests in an organization repo wait for approval
 
 The ruleset requires one approval, and `renovate-approve.yaml` did not give it.
-Check both:
+Check all three:
 
 - The variable `BOT_APP_SLUG` is set, on the repo or the organization, to the Renovate app's slug: the name in its pull requests' author, `<slug>[bot]`.
 - GitHub Actions may approve pull requests.
   `scripts/github_settings.py` turns this on, but the organization part needs an organization admin.
   If the script reported that change as failed, ask an organization admin to run it, or to turn on "Allow GitHub Actions to create and approve pull requests" in the organization's Actions settings.
+- In a public repo, an Actions policy allows `pull_request_target` for `renovate-approve.yaml`.
+  Without it, the workflow run fails with "GitHub restricts `pull_request_target` on public repositories by default".
+  Push `renovate-approve.yaml` to `main`, then run `scripts/github_settings.py` again; it creates the policy `standard: renovate-approve on pull_request_target`.
 
 ## Renovate opened no pull requests
 

@@ -40,7 +40,8 @@ A digest is the commit SHA or image hash that a version is pinned to.
 A digest update moves the pin to a newer build of the same version.
 
 Every other update waits for you to review and merge it.
-In an organization repo, the `renovate-approve.yaml` workflow gives the auto-merged updates the one approval that the rules require.
+The `renovate-approve.yaml` workflow approves the auto-merged updates.
+In an organization repo, that is the one approval that the rules require.
 
 ### Review every update by hand
 
@@ -77,7 +78,7 @@ Copier updates the workflows like any other rendered file, and every action in t
 | `renovate.yaml`         | Runs Renovate every 6 hours as your Renovate app                                                            | —            |
 | `prek.yaml`             | Runs the hooks on the files that a pull request or a push to `main` changed                                 | `prek`       |
 | `pr-title.yaml`         | Fails a pull request whose title is not a Conventional Commit; written only with `conventional_commits` on | `pr-title`   |
-| `renovate-approve.yaml` | Approves a Renovate pull request after Renovate turns on auto-merge, in organization repos only            | —            |
+| `renovate-approve.yaml` | Approves a Renovate pull request after Renovate turns on auto-merge                                         | —            |
 
 A status check is the pass or fail result that a workflow reports on a pull request.
 [Protect main with GitHub settings](protect-main.qmd) makes `prek` and `pr-title` required, so a pull request cannot merge until they pass.
@@ -98,6 +99,7 @@ The `commit-msg` hook never sees that title, so this workflow checks it.
 
 In an organization repo, the rules require one approval, which would stop Renovate's auto-merge.
 This workflow gives that approval.
+A personal repo's rules require no approval, so there the approval only marks the pull request as Renovate's.
 It needs the variable `BOT_APP_SLUG`, set to the Renovate app's slug, and it needs GitHub Actions to be allowed to approve pull requests, which `scripts/github_settings.py` turns on.
 Without the variable, it approves nothing, and Renovate pull requests wait for a person to approve them.
 

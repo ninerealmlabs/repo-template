@@ -26,6 +26,10 @@ The script creates two [rulesets](https://docs.github.com/en/repositories/config
 
 It also changes these repo settings: squash merges only, auto-merge on, branches deleted after merge, pull requests from collaborators only, and a read-only `GITHUB_TOKEN` for workflows.
 
+GitHub blocks workflows that run on `pull_request_target` in public repos, and `renovate-approve.yaml` runs on that event.
+In a public repo that has `renovate-approve.yaml` on `main`, the script creates the Actions policy `standard: renovate-approve on pull_request_target`.
+The policy lets that one workflow file run on `pull_request_target` and on no other event; every other workflow stays blocked from that event.
+
 It turns Dependabot alerts on and Dependabot security updates off.
 Renovate reads the alerts to open its own pull request for each vulnerable dependency, so Dependabot's pull requests would duplicate Renovate's.
 Dependabot's version updates run only from a `.github/dependabot.yml` file, which the template does not write; if your repo has one, delete it.
@@ -58,6 +62,7 @@ In both kinds of repo:
 
 In a personal repo, you can still push to `main` directly when you need to, because the owner bypasses the rules.
 No approvals are needed.
+The `renovate-approve.yaml` workflow still approves Renovate's pull requests, as it does in an organization repo, so an approval marks each one that came from Renovate.
 
 In an organization repo, everyone goes through pull requests, admins included.
 Each pull request needs one approval and resolved conversations.
@@ -89,6 +94,7 @@ ninerealmlabs/repo-template
   would PUT /repos/ninerealmlabs/repo-template/vulnerability-alerts: Dependabot alerts
   would DELETE /repos/ninerealmlabs/repo-template/automated-security-fixes: no Dependabot security-update PRs
   would PUT /repos/ninerealmlabs/repo-template/private-vulnerability-reporting: private vulnerability reporting
+  would POST /repos/ninerealmlabs/repo-template/actions/policies: create policy 'standard: renovate-approve on pull_request_target'; renovate-approve.yaml may run on pull_request_target
   would POST /repos/ninerealmlabs/repo-template/rulesets: create ruleset 'standard: default branch'; checks: ['pr-title', 'prek']
   would POST /repos/ninerealmlabs/repo-template/rulesets: create ruleset 'standard: tags'; tags by admins and app <APP_ID> (organization variable)
 ```
@@ -118,6 +124,7 @@ The preview shows which App ID it found, and where, on the line for `standard: t
 
 Run the script again after you add a repo, or after you add a workflow whose check you want required.
 It finds its two rulesets by name, `standard: default branch` and `standard: tags`, and updates them.
+It finds its Actions policy by name in the same way.
 A check that it made required stays required, even if you later delete the workflow.
 It reports any other rulesets and classic branch protection on the repo, and leaves them as they are.
 

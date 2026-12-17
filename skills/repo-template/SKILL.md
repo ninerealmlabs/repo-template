@@ -128,7 +128,7 @@ Without them the corresponding hooks fail with "command not found", not with a c
    Expect a large diff on first run: the formatters rewrite the whole repo.
 6. Commit the formatting churn separately from the config so review stays readable.
 7. Run `prek install`.
-8. With `github: true`, finish the GitHub setup in order (guide: <https://ninerealmlabs.github.io/repo-template/user-guide/set-up-a-repo.html>): install the Renovate GitHub App on the repo; set `BOT_APP_CLIENT_ID`, the secret `BOT_APP_PRIVATE_KEY`, and in an organization `BOT_APP_SLUG`; push; then run `scripts/github_settings.py`.
+8. With `github: true`, finish the GitHub setup in order (guide: <https://ninerealmlabs.github.io/repo-template/user-guide/set-up-a-repo.html>): install the Renovate GitHub App on the repo; set `BOT_APP_CLIENT_ID`, the secret `BOT_APP_PRIVATE_KEY`, and `BOT_APP_SLUG`; push; then run `scripts/github_settings.py`.
    The script must run after the push, because it requires the `prek` and `pr-title` checks only when their workflows are on the default branch.
    After it applies, the default branch takes changes only through pull requests and needs signed commits.
 

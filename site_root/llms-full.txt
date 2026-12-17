@@ -82,8 +82,8 @@ https://ninerealmlabs.github.io/repo-template/user-guide/set-up-a-repo.html
   https://ninerealmlabs.github.io/repo-template/user-guide/github-app.html
 
 2. Set the variable BOT_APP_CLIENT_ID (the app's client ID, not its app ID)
-  and the secret BOT_APP_PRIVATE_KEY (the whole .pem file). In an
-  organization repo, also set the variable BOT_APP_SLUG (the app's slug).
+  and the secret BOT_APP_PRIVATE_KEY (the whole .pem file). Also set the
+  variable BOT_APP_SLUG (the app's slug) so Renovate PRs get approved.
   If a release workflow creates tags as the app, set the variable BOT_APP_ID
   (the app's numeric App ID); the settings script reads it for the tag ruleset.
   Organization-level values cover every repo in the organization.
@@ -191,13 +191,16 @@ What each answer produces:
   not a Conventional Commit, since a squash merge uses the title as the
   commit subject; its status check is `pr-title`.
   renovate-approve.yaml approves a Renovate PR once Renovate turns on
-  auto-merge, in organization repos only, and needs the setting "Allow
+  auto-merge (in an organization repo, the one approval the ruleset
+  requires; a personal repo requires none), and needs the setting "Allow
   GitHub Actions to create and approve pull requests" plus the variable
   BOT_APP_SLUG, an organization or repo variable holding the Renovate app's
   slug: the name in https://github.com/apps/<slug> and in its PR author
   `<slug>[bot]`, not the app ID or client ID. It approves only when that app
   opened the PR and caused the event; without the variable it approves
-  nothing.
+  nothing. GitHub blocks pull_request_target in public repos, so a public
+  repo also needs the Actions policy that
+  scripts/github_settings.py creates for this one workflow file.
 - github_actions -> no config file; check-github-workflows and
   check-github-actions hooks (SchemaStore validation of workflow and
   composite-action files) and the zizmor hook (security audit: unpinned
@@ -430,6 +433,11 @@ Renovate PRs in an organization repo wait for approval
   Set the variable BOT_APP_SLUG (organization or repo) to the Renovate
   app's slug, the name in its PR author `<slug>[bot]`, and
   turn on "Allow GitHub Actions to create and approve pull requests".
+  In a public repo, a run that fails with "GitHub restricts
+  `pull_request_target` on public repositories by default" needs the
+  Actions policy `standard: renovate-approve on pull_request_target`:
+  push renovate-approve.yaml to main and run scripts/github_settings.py
+  again.
 
 ----------------------------------------------------------------------
 Template repository layout

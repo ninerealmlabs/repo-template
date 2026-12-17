@@ -9,11 +9,15 @@ The policy depends on whether the owner is a user or an organization:
 
 - Both: the default branch needs a PR, signed commits, and no force-push or deletion. Squash is the
   only merge method. Only collaborators (write access or more, apps included) can open a PR. Tags
-  can be created, moved, or deleted only by an admin or the bot app.
+  can be created, moved, or deleted only by an admin or the bot app. GitHub Actions may approve
+  PRs, which the Renovate approval workflow needs.
 - User: an admin can bypass the branch rules at any time, including a direct push. No approvals.
 - Organization: an admin can bypass the branch rules only by merging a PR. A PR needs one approval
-  and resolved conversations, and a push after approval removes the approval. GitHub Actions may
-  approve PRs, which the Renovate approval workflow needs.
+  and resolved conversations, and a push after approval removes the approval.
+
+GitHub blocks `pull_request_target` in public repos unless an Actions event policy allows it. In a
+public repo whose default branch has `renovate-approve.yaml`, an Actions policy lets that one
+workflow file run on `pull_request_target`, so the Renovate approval workflow can approve.
 
 Dependabot alerts are on, because Renovate reads them to open vulnerability-fix PRs. Dependabot's own
 security-update PRs are off, so the two bots do not open the same fix twice.
@@ -26,8 +30,9 @@ The bot app is the one a release workflow uses to create tags. Its numeric App I
 The App ID is the number on the app's settings page, not its client ID: the tag ruleset names a
 bypass actor only by App ID, and GitHub hides a private app from a lookup by slug.
 
-Rulesets are matched by name, so running the script again updates them in place. Other rulesets and
-classic branch protection are reported, never changed. Without `--apply`, the script only reads.
+Rulesets and the Actions policy are matched by name, so running the script again updates them in
+place. Other rulesets and classic branch protection are reported, never changed. Without `--apply`,
+the script only reads.
 
 Requires `gh`, authenticated as an admin of the repos. Organization-level settings also need the
 `admin:org` scope (`gh auth refresh -h github.com -s admin:org`).
@@ -51,6 +56,8 @@ from typing import Any
 
 BRANCH_RULESET = "standard: default branch"
 TAG_RULESET = "standard: tags"
+EVENT_POLICY = "standard: renovate-approve on pull_request_target"
+APPROVE_WORKFLOW = "renovate-approve.yaml"
 BOT_APP_VARIABLE = "BOT_APP_ID"
 
 # Workflow file on the default branch -> the status check its job reports.
@@ -96,6 +103,9 @@ class RepoFacts:
     rulesets_available: bool = True
     # Where bot_app_id came from: "--bot-app", "repo variable", or "organization variable".
     bot_app_source: str | None = None
+    # Actions policy name -> id, for policies defined on the repo itself. Read only when the repo
+    # needs the event policy.
+    policies: Mapping[str, int] = field(default_factory=dict)
 
 
 def _admin_bypass(owner_is_org: bool) -> dict[str, Any]:
@@ -208,6 +218,28 @@ def repo_settings(private: bool) -> dict[str, Any]:
     return settings
 
 
+def needs_event_policy(private: bool, workflows: Iterable[str]) -> bool:
+    """Return whether the repo needs the policy that lets the Renovate approval workflow run.
+
+    GitHub blocks `pull_request_target` by default only in public repos.
+    """
+    return not private and APPROVE_WORKFLOW in workflows
+
+
+def event_policy() -> dict[str, Any]:
+    """Return the Actions policy that allows `pull_request_target` for the approval workflow only.
+
+    The rule lists the events the matched workflow may run on, so the file runs on
+    `pull_request_target` and on nothing else.
+    """
+    return {
+        "name": EVENT_POLICY,
+        "enforcement": "active",
+        "conditions": {"workflow_path": {"include": [f".github/workflows/{APPROVE_WORKFLOW}"], "exclude": []}},
+        "rules": [{"type": "restrict_action_events", "parameters": {"allowed_events": ["pull_request_target"]}}],
+    }
+
+
 def _upsert(facts: RepoFacts, ruleset: dict[str, Any]) -> Request:
     base = f"/repos/{facts.owner}/{facts.name}/rulesets"
     if ruleset["name"] in facts.rulesets:
@@ -231,8 +263,8 @@ def plan_repo(facts: RepoFacts) -> list[Request]:
         Request(
             "PUT",
             f"{repo}/actions/permissions/workflow",
-            "read-only GITHUB_TOKEN" + (", Actions may approve PRs" if facts.owner_is_org else ""),
-            {"default_workflow_permissions": "read", "can_approve_pull_request_reviews": facts.owner_is_org},
+            "read-only GITHUB_TOKEN, Actions may approve PRs",
+            {"default_workflow_permissions": "read", "can_approve_pull_request_reviews": True},
         ),
         # Renovate reads Dependabot alerts to open its own vulnerability-fix PRs, so the alerts stay on
         # and Dependabot's own security-update PRs, which would duplicate Renovate's, are turned off.
@@ -241,6 +273,14 @@ def plan_repo(facts: RepoFacts) -> list[Request]:
     ]
     if not facts.private:
         plan.append(Request("PUT", f"{repo}/private-vulnerability-reporting", "private vulnerability reporting"))
+    if needs_event_policy(facts.private, facts.workflows):
+        allows = f"{APPROVE_WORKFLOW} may run on pull_request_target"
+        if EVENT_POLICY in facts.policies:
+            path = f"{repo}/actions/policies/{facts.policies[EVENT_POLICY]}"
+            plan.append(Request("PUT", path, f"update policy '{EVENT_POLICY}'; {allows}", event_policy()))
+        else:
+            summary = f"create policy '{EVENT_POLICY}'; {allows}"
+            plan.append(Request("POST", f"{repo}/actions/policies", summary, event_policy()))
     if not facts.rulesets_available:
         return plan
     branch = _upsert(facts, branch_ruleset(facts.owner_is_org, checks))
@@ -368,7 +408,7 @@ def bot_app(gh: Gh, base: str, is_org: bool, override: int | None) -> tuple[int 
 
 
 def gather_facts(gh: Gh, owner: str, repo: Mapping[str, Any], is_org: bool, bot_app_override: int | None) -> RepoFacts:
-    """Read the repo's workflows, rulesets, classic branch protection, and bot app ID."""
+    """Read the repo's workflows, Actions policies, rulesets, classic branch protection, and bot app ID."""
     base = f"/repos/{owner}/{repo['name']}"
     bot_app_id, bot_app_source = bot_app(gh, base, is_org, bot_app_override)
     try:
@@ -378,6 +418,10 @@ def gather_facts(gh: Gh, owner: str, repo: Mapping[str, Any], is_org: bool, bot_
         if err.status != 404:
             raise
         workflows = frozenset()
+    policies: dict[str, int] = {}
+    if needs_event_policy(repo["private"], workflows):
+        listing = gh.api("GET", f"{base}/actions/policies?has_parents=false&per_page=100")
+        policies = {p["name"]: p["id"] for p in listing["policies"]}
     rulesets: dict[str, tuple[int, Mapping[str, Any]]] = {}
     try:
         summaries = gh.api("GET", f"{base}/rulesets?includes_parents=false&per_page=100", paginate=True)
@@ -385,7 +429,17 @@ def gather_facts(gh: Gh, owner: str, repo: Mapping[str, Any], is_org: bool, bot_
         if err.status != 403:
             raise
         return RepoFacts(
-            owner, repo["name"], is_org, repo["private"], workflows, {}, False, bot_app_id, False, bot_app_source
+            owner,
+            repo["name"],
+            is_org,
+            repo["private"],
+            workflows,
+            {},
+            False,
+            bot_app_id,
+            False,
+            bot_app_source,
+            policies,
         )
     for summary in summaries:
         # The list omits rules; the single-ruleset call has them.
@@ -398,7 +452,17 @@ def gather_facts(gh: Gh, owner: str, repo: Mapping[str, Any], is_org: bool, bot_
             raise
         classic = False
     return RepoFacts(
-        owner, repo["name"], is_org, repo["private"], workflows, rulesets, classic, bot_app_id, True, bot_app_source
+        owner,
+        repo["name"],
+        is_org,
+        repo["private"],
+        workflows,
+        rulesets,
+        classic,
+        bot_app_id,
+        True,
+        bot_app_source,
+        policies,
     )
 
 
